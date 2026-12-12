@@ -28,7 +28,8 @@ const run = (cmd, args) => {
   try {
     return { ok: true, out: execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim() };
   } catch (e) {
-    return { ok: false, out: String(e.stdout ?? '').trim() + String(e.stderr ?? '').trim() };
+    const parts = [String(e.stdout ?? '').trim(), String(e.stderr ?? '').trim()].filter(Boolean);
+    return { ok: false, out: parts.join('\n') };
   }
 };
 
@@ -88,17 +89,26 @@ const FIRST = (obj, keys) => {
   return null;
 };
 
-const normState = (s) => {
-  const v = String(s ?? '').toLowerCase();
-  if (v.includes('merge')) return 'merged';
-  if (v.includes('open')) return 'opened';
-  if (v.includes('close')) return 'closed';
-  return v || 'unknown';
+// 只认明确的取值。unmerged / can_be_merged 这类词不能读成已合并。
+const STATES = {
+  open: 'opened', opened: 'opened', active: 'opened',
+  merged: 'merged',
+  closed: 'closed', declined: 'closed', rejected: 'closed',
 };
+const normState = (s) => {
+  const v = String(s ?? '').toLowerCase().trim();
+  return STATES[v] ?? (v || 'unknown');
+};
+
+const PR_LIMIT = 100;
+
+const partial = (list, map) => (list.length >= PR_LIMIT
+  ? { status: 'partial', detail: 'PR 数达到 ' + PR_LIMIT + ' 条上限，可能有漏项', map }
+  : { status: 'ok', detail: '', map });
 
 const loadPrs = (provider, slug) => {
   if (provider === 'gh') {
-    const r = run('gh', ['pr', 'list', '--repo', slug, '--state', 'all', '--limit', '100', '--json', 'number,state,headRefName,url']);
+    const r = run('gh', ['pr', 'list', '--repo', slug, '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,headRefName,url']);
     if (!r.ok) return { status: 'error', detail: r.out.split('\n')[0] || 'gh 调用失败', map: {} };
     try {
       const list = JSON.parse(r.out);
@@ -108,7 +118,7 @@ const loadPrs = (provider, slug) => {
         if (!head) continue;
         map[head] = { number: pr.number, state: normState(pr.state), url: pr.url };
       }
-      return { status: 'ok', detail: '', map };
+      return partial(list, map);
     } catch {
       return { status: 'error', detail: 'gh 输出不是 JSON', map: {} };
     }
@@ -128,7 +138,7 @@ const loadPrs = (provider, slug) => {
         url: FIRST(it, ['url', 'web_url', 'html_url']),
       };
     }
-    return { status: map && list.length ? 'ok' : 'unparsed', detail: list.length ? '' : '没有合并请求', map };
+    return list.length ? partial(list, map) : { status: 'ok', detail: '没有合并请求', map };
   } catch {
     return { status: 'error', detail: cmd + ' 输出不是 JSON', map: {} };
   }
@@ -184,20 +194,21 @@ const collect = (repo) => {
   const prs = remoteInfo ? loadPrs(out.provider, remoteInfo.slug) : { status: 'no-provider', detail: '没有 origin 远端', map: {} };
   out.prLookup = { status: prs.status, detail: prs.detail };
 
-  const refs = git(dir, ['for-each-ref', '--format=%(refname:short)%09%(committerdate:iso-strict)%09%(subject)%09%(upstream:short)%09%(upstream:track)', 'refs/heads']);
+  const refs = git(dir, ['for-each-ref', '--format=%(refname:short)%00%(committerdate:iso-strict)%00%(subject)%00%(upstream:short)%00%(upstream:track)', 'refs/heads']);
   if (!refs.ok) {
     out.error = refs.out.split('\n')[0] || 'git for-each-ref 失败';
     return out;
   }
 
   out.branches = refs.out.split('\n').filter(Boolean).map((line) => {
-    const [name, date, subject, upstream, track] = line.split('\t');
+    const [name, date, subject, upstream, track] = line.split('\0');
     const ahead = Number(track?.match(/ahead (\d+)/)?.[1] ?? 0);
     const behind = Number(track?.match(/behind (\d+)/)?.[1] ?? 0);
     const gone = Boolean(track && track.includes('gone'));
 
     const mb = baseRef ? git(dir, ['merge-base', baseRef, name]).out : '';
-    const unique = mb ? Number(git(dir, ['rev-list', '--count', mb + '..' + name]).out || 0) : 0;
+    const counted = mb ? git(dir, ['rev-list', '--count', mb + '..' + name]) : null;
+    const unique = counted?.ok ? Number(counted.out) : null;
     const merged = def ? git(dir, ['merge-base', '--is-ancestor', name, def]).ok : false;
     const commitList = mb ? git(dir, ['log', '--format=%s', '--no-merges', '-n', '20', mb + '..' + name]).out : '';
 

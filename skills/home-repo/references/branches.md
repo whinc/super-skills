@@ -16,7 +16,8 @@ home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO
 ## 2 检查远端 CLI
 
 
-先跑采集脚本（第 3 步），它会把每个 CLI 的可用性和登录状态写进 `cli` 字段。某个 CLI 不可用或未登录时：
+先跑采集脚本（第 3 步）。它把三个 CLI 的可用性和登录状态写进 `cli`，每个仓库的 `provider` 说明用哪个。
+
 
 2. 等用户回复。用户说登录好了，就重跑脚本。
 3. 用户说跳过，或者重试后仍不可用：这些仓库的 PR/MR 状态写「未检测」，继续出表。
@@ -32,13 +33,15 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 
 脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`prLookup`、`branches[]`）。每个分支带 `lastCommit`、`upstream`、`ahead`、`behind`、`merged`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`。
 
-默认分支不进表。默认分支落后远端时，在表末单独说一句。
+默认分支不进表。默认分支与 origin 不一致时的提示见第 7 步。
 
 ## 4 写分支描述
 
 描述回答一个问题：这个分支比基线多做了什么。
 
-素材是 `commits`（基线到分支的提交标题，已按 merge-base 算过）。基线优先用分支的上游分支，没有上游就用默认分支。
+素材是 `commits`：默认分支的 merge-base 到分支之间的提交标题，脚本已算好，最多 20 条。
+
+上游分支不能当基线。`origin/<同名分支>` 和分支的 merge-base 就是分支自己，算出来的永远是空。
 
 - 一句，40 字以内。
 - 说改了什么，不说为什么。`新增登录失败重试` 而不是 `优化登录体验`。
@@ -51,11 +54,13 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 按顺序命中即停：
 
 1. 默认分支 → `别删`（受保护）。
-2. 有未推送提交（`ahead` > 0，或 `upstream` 为空，或 upstream 已消失）→ `别删`（会丢改动）。
-3. MR/PR 状态是 opened → `别删`（等合并，附编号）。
-4. 已并入默认分支（`merged` 为真，或 MR/PR 状态是 merged）→ `可删除`。
-5. `uniqueCommits` 为 0 → `可删除`。
+2. `uniqueCommits` 为 0（空分支，或提交已全部进默认分支）→ `可删除`。没有独有提交，删了不丢东西，未推送也不拦。
+3. 有未推送提交（`ahead` > 0，或 `upstream` 为空，或 upstream 已消失）→ `别删`（会丢改动）。
+4. MR/PR 状态是 opened → `别删`（等合并，附编号）。
+5. 已并入默认分支（`merged` 为真，或 MR/PR 状态是 merged）→ `可删除`。
 6. 其余：全部已推送、无 MR、最后提交超过 90 天 → `可删除`；90 天以内 → `观察`。
+
+`uniqueCommits` 为 `null` 表示算不出来，不要当 0 处理，按第 6 条走。
 
 worktree 和当前分支不参与判定。它们写进状态列，命中的建议照常给：`可删除（先移除 worktree）`、`可删除（先切到别的分支）`。
 
@@ -68,7 +73,7 @@ worktree 和当前分支不参与判定。它们写进状态列，命中的建�
 3. 出表后问一句是否纳入外部仓库管理。用户说要，才做下面三件事，做完不提交：
    - 在 `repos.json` 追加条目，`name`、`description`、`remote`、`readFirst`、`notes` 填全。
    - 在 `repos.local.json` 的 `paths` 里加绝对路径。
-   - 跑 `node scripts/build.mjs`，确认打印的仓库数比之前多 1。
+   - 在 home-repo 根目录跑 `node scripts/build.mjs`，确认打印的仓库数比之前多 1。
 
 用户说不用，就只出表。
 
@@ -82,6 +87,8 @@ worktree 和当前分支不参与判定。它们写进状态列，命中的建�
 状态列放事实，多个用 ` · ` 连：`未推送 +2`、`PR #34 opened`、`worktree: ~/w/openx-fix`、`落后 3`、`当前分支`。worktree 只写主仓库之外的挂载路径，分支就检出在主仓库里时不写。没有可写的事实就留空，不要填「正常」。
 
 只有默认分支的仓库不画空表，写一句「只有 main，无其他本地分支」。
+
+仓库的 `error` 非空时不画表，标题下写一行原因：`未在 repos.local.json 配置路径`、`路径不存在`、`不是 git 仓库`。前两种补一句怎么修。
 
 默认分支和 origin 不一致时（本地领先或落后），在表末单独说一句，例如：`openx main 领先 origin/main 1 个提交`。
 
