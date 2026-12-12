@@ -10,13 +10,13 @@ argument-hint: "[command] [description]"
 
 ## 路由
 
-1. 第一个词是下表里的子命令：读它的文件，按文件执行，其余参数原样传下去。
+1. 第一个词是下表里的子命令：读它的文件，「排版」节就是完成判据；其余参数原样传给它。
 2. 第一个词不是子命令，但参数非空：把整串参数当描述，按「说明」一列匹配。命中就执行对应子命令；一个都不命中，说明没有匹配的子命令，然后列出下表。
 3. 没有任何参数：只列出下表。
 
 | 子命令 | 说明 | 文件 |
 | --- | --- | --- |
-| `branches` | 列出外部仓库的本地分支、分支描述、状态和处置建议 | [references/branches.md](references/branches.md) |
-| `skills` | 列出外部仓库 `.agents/skills` 下的技能名称与描述 | [references/skills.md](references/skills.md) |
+| `branches` | 列出外部仓库的本地分支、分支描述、状态和处置建议 | [references/branches.md](references/branches.md)：每仓一张「分支 / 描述 / 状态 / 建议」表 |
+| `skills` | 列出外部仓库 `.agents/skills` 下的技能名称与描述 | [references/skills.md](references/skills.md)：每仓一张「技能 / 描述」表，描述照抄原文 |
 
 路由只按描述里出现的事实判断：提到分支、合并、MR/PR、worktree、删分支、整理分支，都走 `branches`；提到技能、skill、SKILL.md、能力清单，走 `skills`。描述模糊时列出子命令让用户选，不要猜。
