@@ -9,6 +9,7 @@ for f in skills/*/scripts/*.mjs plugins/*/skills/*/scripts/*.mjs; do
   node --check "$f" || fail=1
 done
 
+node tools/check-hosts.mjs || fail=1
 node tools/check-links.mjs || fail=1
 node tools/check-install.mjs || fail=1
 node tools/test-list.mjs || fail=1
