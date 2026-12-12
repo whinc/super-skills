@@ -15,6 +15,8 @@
     },
     {
       "id": 3,
+      "prompt": "/home-repo branches demo（该仓库远端是 github.com，gh 未登录）",
+      "expected_output": "检测到 gh 未登录时先停下，给出 gh auth login 并等用户回复；用户说跳过或重试仍失败，则 git 事实照常出表、PR 状态写未检测，并在表末一行写明未检测项与修复命令，不中断整个任务。",
       "files": []
     },
     {

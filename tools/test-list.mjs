@@ -84,6 +84,12 @@ try {
   const unknown = run('--repos', 'not-a-repo');
   check(unknown.unknownRepos.length === 1, '未登记仓库应被识别');
   check(unknown.repos.length === 0, '未登记仓库不应产出仓库条目');
+
+  // 非 GitHub 远端：不认平台、不查 PR，只出 git 事实
+  git(demo, 'remote', 'set-url', 'origin', 'git@git.example.com:demo/repo.git');
+  const other = run('--repos', 'demo');
+  check(other.repos[0].provider === null, '非 GitHub 远端不应有 provider');
+  check(other.repos[0].prLookup.status === 'no-provider', '非 GitHub 远端不应查 PR');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -93,4 +99,4 @@ if (failures.length) {
   for (const f of failures) console.error('  ' + f);
   process.exit(1);
 }
-console.log('list.mjs 测试通过：8 项断言');
+console.log('list.mjs 测试通过：10 项断言');

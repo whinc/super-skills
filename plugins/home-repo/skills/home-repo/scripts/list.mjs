@@ -56,11 +56,7 @@ const splitRemote = (url) => {
   return { host: m[1], slug: m[2].replace(/\.git$/, '') };
 };
 
-const providerOf = (host) => {
-  if (!host) return null;
-  if (host === 'github.com') return 'gh';
-  return null;
-};
+const providerOf = (host) => (host === 'github.com' ? 'gh' : null);
 
 // ---- CLI 可用性 ----
 const cli = {};
@@ -81,14 +77,6 @@ const cliCheck = (name, authArgs, signedOutPattern) => {
 cli.gh = cliCheck('gh', ['auth', 'status']);
 
 // ---- PR / MR ----
-const FIRST = (obj, keys) => {
-  for (const k of keys) {
-    const v = k.split('.').reduce((acc, part) => (acc == null ? acc : acc[part]), obj);
-    if (v != null && typeof v !== 'object') return v;
-  }
-  return null;
-};
-
 // 只认明确的取值。unmerged / can_be_merged 这类词不能读成已合并。
 const STATES = {
   open: 'opened', opened: 'opened', active: 'opened',
@@ -107,40 +95,20 @@ const partial = (list, map) => (list.length >= PR_LIMIT
   : { status: 'ok', detail: '', map });
 
 const loadPrs = (provider, slug) => {
-  if (provider === 'gh') {
-    const r = run('gh', ['pr', 'list', '--repo', slug, '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,headRefName,url']);
-    if (!r.ok) return { status: 'error', detail: r.out.split('\n')[0] || 'gh 调用失败', map: {} };
-    try {
-      const list = JSON.parse(r.out);
-      const map = {};
-      for (const pr of list) {
-        const head = pr.headRefName;
-        if (!head) continue;
-        map[head] = { number: pr.number, state: normState(pr.state), url: pr.url };
-      }
-      return partial(list, map);
-    } catch {
-      return { status: 'error', detail: 'gh 输出不是 JSON', map: {} };
-    }
-  }
-  const r = run(cmd, args);
-  if (!r.ok) return { status: 'error', detail: r.out.split('\n')[0] || cmd + ' 调用失败', map: {} };
+  if (provider !== 'gh') return { status: 'no-provider', detail: '远端不是 GitHub，未查 PR', map: {} };
+  const r = run('gh', ['pr', 'list', '--repo', slug, '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,headRefName,url']);
+  if (!r.ok) return { status: 'error', detail: r.out.split('\n')[0] || 'gh 调用失败', map: {} };
   try {
-    const raw = JSON.parse(r.out);
-    const list = Array.isArray(raw) ? raw : raw.list ?? raw.items ?? raw.data ?? [];
+    const list = JSON.parse(r.out);
     const map = {};
-    for (const it of list) {
-      const head = FIRST(it, ['source_branch', 'sourceBranch', 'source_branch_name', 'head.ref', 'head', 'source.ref', 'ref']);
+    for (const pr of list) {
+      const head = pr.headRefName;
       if (!head) continue;
-      map[String(head).replace(/^refs\/heads\//, '')] = {
-        number: FIRST(it, ['number', 'iid', 'id', 'pull_number', 'mr_number']),
-        state: normState(FIRST(it, ['state', 'status', 'mr_status', 'merge_status'])),
-        url: FIRST(it, ['url', 'web_url', 'html_url']),
-      };
+      map[head] = { number: pr.number, state: normState(pr.state), url: pr.url };
     }
-    return list.length ? partial(list, map) : { status: 'ok', detail: '没有合并请求', map };
+    return partial(list, map);
   } catch {
-    return { status: 'error', detail: cmd + ' 输出不是 JSON', map: {} };
+    return { status: 'error', detail: 'gh 输出不是 JSON', map: {} };
   }
 };
 
