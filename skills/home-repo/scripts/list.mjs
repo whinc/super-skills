@@ -184,9 +184,8 @@ const collect = (repo) => {
 
   const def = defaultRef(dir);
   out.defaultBranch = def;
-  const baseRef = def
-    ? (git(dir, ['rev-parse', '--verify', '--quiet', 'origin/' + def + '^{commit}']).ok ? 'origin/' + def : def)
-    : null;
+  // 基线用本地默认分支：本地 main 若已并入但未推送，用 origin/<def> 会把已合并的提交算成独有
+  const baseRef = def;
   out.currentBranch = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out || null;
   const wt = worktreeMap(dir);
   out.worktrees = wt.paths;

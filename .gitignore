@@ -2,6 +2,9 @@
 .codebuddy/
 skills-lock.json
 
+# eval 运行产物
+evals/results/
+
 # Python 编译产物
 __pycache__/
 
