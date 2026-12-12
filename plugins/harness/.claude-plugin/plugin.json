@@ -1,0 +1,15 @@
+{
+  "name": "harness",
+  "version": "1.0.0",
+  "description": "会话交接与 memory 压缩：把当前会话交给后台 agent 接续，按 rubric 清理持久记忆。",
+  "author": {
+    "name": "whinc"
+  },
+  "repository": "https://github.com/whinc/super-skills",
+  "keywords": [
+    "handoff",
+    "memory",
+    "context",
+    "agent"
+  ]
+}

@@ -8,10 +8,17 @@
   },
   "plugins": [
     {
-      "name": "super-skills",
-      "source": "./",
-      "description": "A curated collection of skills for engineering workflows and web development.",
-      "version": "1.0.1",
+      "name": "harness",
+      "source": "./plugins/harness",
+      "description": "会话交接与 memory 压缩：把当前会话交给后台 agent 接续，按 rubric 清理持久记忆。",
+      "version": "1.0.0",
+      "category": "development"
+    },
+    {
+      "name": "misc",
+      "source": "./plugins/misc",
+      "description": "按需取用的技术技能：修正 React useEffect 反模式，开发与验证微信小程序、小游戏。",
+      "version": "1.0.0",
       "category": "development"
     },
     {

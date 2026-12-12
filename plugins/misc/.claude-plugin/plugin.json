@@ -1,0 +1,16 @@
+{
+  "name": "misc",
+  "version": "1.0.0",
+  "description": "按需取用的技术技能：修正 React useEffect 反模式，开发与验证微信小程序、小游戏。",
+  "author": {
+    "name": "whinc"
+  },
+  "repository": "https://github.com/whinc/super-skills",
+  "keywords": [
+    "react",
+    "useeffect",
+    "wechat",
+    "miniprogram",
+    "minigame"
+  ]
+}

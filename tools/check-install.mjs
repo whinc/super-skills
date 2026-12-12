@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 比对 skills/ 与 .codebuddy/skills/ 安装副本。没有安装副本时直接通过。
+// 比对 plugins/*/skills/ 与 .codebuddy/skills/ 安装副本。没有安装副本时直接通过。
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -35,11 +35,7 @@ const digest = (files, base) => {
   return h.digest('hex');
 };
 
-// 两个来源：顶层 skills/ 与 plugins/<plugin>/skills/
 const sourceDirs = [];
-for (const dir of readdirSync(join(ROOT, 'skills'), { withFileTypes: true })) {
-  if (dir.isDirectory()) sourceDirs.push(join(ROOT, 'skills', dir.name));
-}
 const pluginsDir = join(ROOT, 'plugins');
 if (existsSync(pluginsDir)) {
   for (const plugin of readdirSync(pluginsDir, { withFileTypes: true })) {

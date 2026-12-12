@@ -1,20 +1,26 @@
 # super-skills
 
-编码 agent 的 skill 集合：React 反模式修正、会话交接、微信小程序、memory 压缩、外部仓库巡检。skill 遵循 [Skills 规范](https://skills.sh/docs/cli)。
+[简体中文](./README.md) | [English](./README.en.md)
 
-市场包含两个插件。`super-skills` 提供 4 个通用 skill，`home-repo` 提供仓库巡检。两个插件分开安装，分开发版。
+编码 agent 的 skill 集合：会话交接、memory 压缩、React 反模式修正、微信小程序、外部仓库巡检。skill 遵循 [Skills 规范](https://skills.sh/docs/cli)。
+
+市场按场景分成三个插件，各自独立发版：
+
+- `harness`：会话上下文的生命周期——交接与 memory 压缩。
+- `misc`：按需触发的技术技能——React 反模式、微信小程序。
+- `home-repo`：外部仓库巡检。
 
 ## Skill 一览
 
 | Skill | 插件 | 命令 | 用途 |
 | --- | --- | --- | --- |
-| [react-effects](./skills/react-effects/SKILL.md) | `super-skills` | — | 判断 `useEffect` 是否必要，不必要就改写。 |
-| [codebuddy-handoff](./skills/codebuddy-handoff/SKILL.md) | `super-skills` | `/cbc-handoff` | 把当前会话压成摘要，用 `codebuddy --bg` 起后台 agent 接续。 |
-| [wechat-miniprogram](./skills/wechat-miniprogram/SKILL.md) | `super-skills` | — | 编译、预览、上传小程序与小游戏，驱动模拟器，联调云开发。 |
-| [memory-compact](./skills/memory-compact/SKILL.md) | `super-skills` | — | 按 keep/merge/delete/promote 清理 agent memory，主入口保持在 200 行 / 25 KB 内。 |
+| [codebuddy-handoff](./plugins/harness/skills/codebuddy-handoff/SKILL.md) | `harness` | `/cbc-handoff` | 把当前会话压成摘要，用 `codebuddy --bg` 起后台 agent 接续。 |
+| [memory-compact](./plugins/harness/skills/memory-compact/SKILL.md) | `harness` | — | 按 keep/merge/delete/promote 清理 agent memory，主入口保持在 200 行 / 25 KB 内。 |
+| [react-effects](./plugins/misc/skills/react-effects/SKILL.md) | `misc` | — | 判断 `useEffect` 是否必要，不必要就改写。 |
+| [wechat-miniprogram](./plugins/misc/skills/wechat-miniprogram/SKILL.md) | `misc` | — | 编译、预览、上传小程序与小游戏，驱动模拟器，联调云开发。 |
 | [home-repo](./plugins/home-repo/skills/home-repo/SKILL.md) | `home-repo` | `/home-repo` | 列外部仓库的本地分支与技能。 |
 
-表里只写命令名。没有命令的 skill 由 agent 按描述自动触发。装在插件里时，命令前加插件名：`/super-skills:cbc-handoff`、`/home-repo:home-repo`。
+表里只写命令名。没有命令的 skill 由 agent 按描述自动触发。装在插件里时，命令前加插件名：`/harness:cbc-handoff`、`/home-repo:home-repo`。
 
 ## home-repo
 
@@ -45,15 +51,16 @@ skill 只读：不删分支，不改 git 状态。唯一的写操作，是经你
 
 ```text
 /plugin marketplace add whinc/super-skills
-/plugin install super-skills@super-skills
+/plugin install harness@super-skills
+/plugin install misc@super-skills
 /plugin install home-repo@super-skills
 ```
 
-第一条添加市场，后两条各装一个插件。只做仓库巡检，只装 `home-repo`。
+第一条添加市场，后面几条按需装插件。只做仓库巡检，只装 `home-repo`。
 
-只下载 manifest 时，Claude Code 解析不了相对路径 `source: "./"`。用 Git 源或本地目录添加市场，不要直接用 `marketplace.json` 的 URL。
+只下载 manifest 时，Claude Code 解析不了相对路径 `source: "./plugins/..."`。用 Git 源或本地目录添加市场，不要直接用 `marketplace.json` 的 URL。
 
-两个插件各有 `plugin.json`：主插件在 `.claude-plugin/`，home-repo 在 `plugins/home-repo/.claude-plugin/`。发版时改该文件的 `version`，同步 `.claude-plugin/marketplace.json` 里同一条目，再推 tag 和 Release。步骤写在仓库内技能 [.agents/skills/plugin-release](./.agents/skills/plugin-release/SKILL.md)，它只服务本仓，不随市场发布。
+三个插件各有 `plugin.json`，都在 `plugins/<plugin>/.claude-plugin/`。三个插件各自版本线，发版时只升有改动的插件；步骤写在仓库内技能 [.agents/skills/plugin-release](./.agents/skills/plugin-release/SKILL.md)，它只服务本仓，不随市场发布。
 
 ### Skills CLI
 
