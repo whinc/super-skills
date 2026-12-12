@@ -11,7 +11,7 @@ home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO
 仓库清单来自 `repos.json`，本机路径来自 `repos.local.json`（gitignored）。参数规则：
 
 - 没有仓库名：处理 `repos.json` 里的全部仓库。
-- 给了仓库名：只处理这些。名字必须在 `repos.json` 里出现过，否则走第 6 步。
+- 给了仓库名：只处理这些。多个名字用空格分开，例如 `/home-repo branches openx super-skills`。名字必须在 `repos.json` 里出现过，否则走第 6 步。
 
 ## 2 检查远端 CLI
 

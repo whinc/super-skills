@@ -230,7 +230,7 @@ const collect = (repo) => {
   return out;
 };
 
-const wanted = only ? only.split(',').map((s) => s.trim()).filter(Boolean) : null;
+const wanted = only ? only.split(/[,\s]+/).filter(Boolean) : null;
 const unknown = wanted ? wanted.filter((n) => !manifest.some((r) => r.name === n)) : [];
 const repos = manifest.filter((r) => !wanted || wanted.includes(r.name));
 
