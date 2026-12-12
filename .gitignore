@@ -1,5 +1,6 @@
-# Skills CLI 本地安装与验证产物
+# 本地安装副本与软链（源在 skills/ 与 .agents/skills/）
 .codebuddy/
+.claude/
 skills-lock.json
 
 # eval 运行产物

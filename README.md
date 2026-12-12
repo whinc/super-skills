@@ -1,8 +1,8 @@
 # super-skills
 
-编码 agent 的 skill 集合：React 反模式修正、会话交接、微信小程序、memory 压缩、外部仓库巡检、插件发版。skill 遵循 [Skills 规范](https://skills.sh/docs/cli)。
+编码 agent 的 skill 集合：React 反模式修正、会话交接、微信小程序、memory 压缩、外部仓库巡检。skill 遵循 [Skills 规范](https://skills.sh/docs/cli)。
 
-市场包含两个插件。`super-skills` 提供 5 个通用 skill，`home-repo` 提供仓库巡检。两个插件分开安装，分开发版。
+市场包含两个插件。`super-skills` 提供 4 个通用 skill，`home-repo` 提供仓库巡检。两个插件分开安装，分开发版。
 
 ## Skill 一览
 
@@ -12,7 +12,6 @@
 | [codebuddy-handoff](./skills/codebuddy-handoff/SKILL.md) | `super-skills` | `/cbc-handoff` | 把当前会话压成摘要，用 `codebuddy --bg` 起后台 agent 接续。 |
 | [wechat-miniprogram](./skills/wechat-miniprogram/SKILL.md) | `super-skills` | — | 编译、预览、上传小程序与小游戏，驱动模拟器，联调云开发。 |
 | [memory-compact](./skills/memory-compact/SKILL.md) | `super-skills` | — | 按 keep/merge/delete/promote 清理 agent memory，主入口保持在 200 行 / 25 KB 内。 |
-| [plugin-release](./skills/plugin-release/SKILL.md) | `super-skills` | `/plugin-release` | 发布本仓插件版本：升版、同步市场清单、推 tag、建 Release。 |
 | [home-repo](./plugins/home-repo/skills/home-repo/SKILL.md) | `home-repo` | `/home-repo` | 列外部仓库的本地分支与技能。 |
 
 表里只写命令名。没有命令的 skill 由 agent 按描述自动触发。装在插件里时，命令前加插件名：`/super-skills:cbc-handoff`、`/home-repo:home-repo`。
@@ -54,7 +53,7 @@ skill 只读：不删分支，不改 git 状态。唯一的写操作，是经你
 
 只下载 manifest 时，Claude Code 解析不了相对路径 `source: "./"`。用 Git 源或本地目录添加市场，不要直接用 `marketplace.json` 的 URL。
 
-两个插件各有 `plugin.json`：主插件在 `.claude-plugin/`，home-repo 在 `plugins/home-repo/.claude-plugin/`。发版时改该文件的 `version`，同步 `.claude-plugin/marketplace.json` 里同一条目，再推 tag 和 Release。步骤见 [plugin-release](./skills/plugin-release/SKILL.md)。
+两个插件各有 `plugin.json`：主插件在 `.claude-plugin/`，home-repo 在 `plugins/home-repo/.claude-plugin/`。发版时改该文件的 `version`，同步 `.claude-plugin/marketplace.json` 里同一条目，再推 tag 和 Release。步骤写在仓库内技能 [.agents/skills/plugin-release](./.agents/skills/plugin-release/SKILL.md)，它只服务本仓，不随市场发布。
 
 ### Skills CLI
 
@@ -64,7 +63,7 @@ skill 只读：不删分支，不改 git 状态。唯一的写操作，是经你
 npx skills@latest add whinc/super-skills
 ```
 
-安装器不区分插件，会列出全部 6 个 skill。选择要装的 skill 和目标 agent。只装一个：
+安装器不区分插件，会列出全部 5 个 skill。选择要装的 skill 和目标 agent。只装一个：
 
 ```bash
 npx skills@latest add whinc/super-skills --skill home-repo

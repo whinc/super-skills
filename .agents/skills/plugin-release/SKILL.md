@@ -23,7 +23,7 @@ git log --oneline "$(git tag --sort=-creatordate | head -1)"..HEAD --name-only
 | `skills/**` | `super-skills` |
 | `plugins/home-repo/**` | `home-repo` |
 
-两个插件都改了：先发一个，再发另一个，各自升版。只改 `tools/`、`docs/`、README 时不发版——没有用户可见的版本变化。
+两个插件都改了：先发一个，再发另一个，各自升版。只改 `.agents/`、`tools/`、`docs/`、README 时不发版——没有用户可见的版本变化。
 
 工作区里还有别的会话的未完成改动时，只发布本会话的；需要一并发布就先问。
 
