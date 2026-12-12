@@ -1,7 +1,6 @@
 ---
 name: home-repo
 description: 外部仓库的统一入口，按子命令或描述路由；branches 输出本地分支表与处置建议，skills 列出各仓技能。
-disable-model-invocation: true
 argument-hint: "[command] [description]"
 ---
 
