@@ -1,5 +1,7 @@
 {
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "super-skills",
+  "version": "1.0.0",
   "description": "A curated collection of skills for engineering workflows and web development.",
   "owner": {
     "name": "whinc"
@@ -8,7 +10,9 @@
     {
       "name": "super-skills",
       "source": "./",
-      "description": "A curated collection of skills for engineering workflows and web development."
+      "description": "A curated collection of skills for engineering workflows and web development.",
+      "version": "1.0.0",
+      "category": "development"
     }
   ]
 }

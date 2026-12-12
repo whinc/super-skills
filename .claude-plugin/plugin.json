@@ -1,4 +1,17 @@
 {
   "name": "super-skills",
-  "description": "A curated collection of skills for engineering workflows and web development."
+  "version": "1.0.0",
+  "description": "A curated collection of skills for engineering workflows and web development.",
+  "author": {
+    "name": "whinc"
+  },
+  "repository": "https://github.com/whinc/super-skills",
+  "keywords": [
+    "skills",
+    "code-review",
+    "wechat-miniprogram",
+    "memory",
+    "handoff",
+    "git"
+  ]
 }
