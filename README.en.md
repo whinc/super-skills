@@ -1,6 +1,6 @@
 # super-skills
 
-[简体中文](./README.md) | [English](./README.en.md)
+[简体中文](./README.md) | English
 
 A skill collection for coding agents: conversation handoff, memory compaction, React anti-pattern fixes, WeChat Mini Programs, and external repository checks. Skills follow the [Skills spec](https://skills.sh/docs/cli).
 

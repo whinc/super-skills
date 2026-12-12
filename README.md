@@ -1,6 +1,6 @@
 # super-skills
 
-[简体中文](./README.md) | [English](./README.en.md)
+简体中文 | [English](./README.en.md)
 
 编码 agent 的 skill 集合：会话交接、memory 压缩、React 反模式修正、微信小程序、外部仓库巡检。skill 遵循 [Skills 规范](https://skills.sh/docs/cli)。
 
