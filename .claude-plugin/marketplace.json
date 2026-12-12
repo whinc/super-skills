@@ -11,7 +11,7 @@
       "name": "super-skills",
       "source": "./",
       "description": "A curated collection of skills for engineering workflows and web development.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "development"
     },
     {
