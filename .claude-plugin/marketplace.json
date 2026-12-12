@@ -13,6 +13,13 @@
       "description": "A curated collection of skills for engineering workflows and web development.",
       "version": "1.0.0",
       "category": "development"
+    },
+    {
+      "name": "home-repo",
+      "source": "./plugins/home-repo",
+      "description": "外部仓库的统一入口：branches 巡检本地分支、状态与处置建议。",
+      "version": "1.0.0",
+      "category": "development"
     }
   ]
 }

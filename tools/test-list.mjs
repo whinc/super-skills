@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SKILL = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'home-repo', 'scripts', 'list.mjs');
+const SKILL = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'home-repo', 'skills', 'home-repo', 'scripts', 'list.mjs');
 const tmp = mkdtempSync(join(tmpdir(), 'list-test-'));
 const demo = join(tmp, 'demo');
 const home = join(tmp, 'home');

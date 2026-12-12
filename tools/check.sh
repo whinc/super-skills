@@ -4,7 +4,7 @@ set -e
 cd "$(git rev-parse --show-toplevel)"
 
 fail=0
-for f in skills/*/scripts/*.mjs; do
+for f in skills/*/scripts/*.mjs plugins/*/skills/*/scripts/*.mjs; do
   [ -e "$f" ] || continue
   node --check "$f" || fail=1
 done

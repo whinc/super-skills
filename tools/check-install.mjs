@@ -35,13 +35,28 @@ const digest = (files, base) => {
   return h.digest('hex');
 };
 
-const sources = new Map();
+// 两个来源：顶层 skills/ 与 plugins/<plugin>/skills/
+const sourceDirs = [];
 for (const dir of readdirSync(join(ROOT, 'skills'), { withFileTypes: true })) {
-  if (!dir.isDirectory()) continue;
-  const skillFile = join(ROOT, 'skills', dir.name, 'SKILL.md');
+  if (dir.isDirectory()) sourceDirs.push(join(ROOT, 'skills', dir.name));
+}
+const pluginsDir = join(ROOT, 'plugins');
+if (existsSync(pluginsDir)) {
+  for (const plugin of readdirSync(pluginsDir, { withFileTypes: true })) {
+    if (!plugin.isDirectory()) continue;
+    const nested = join(pluginsDir, plugin.name, 'skills');
+    if (!existsSync(nested)) continue;
+    for (const dir of readdirSync(nested, { withFileTypes: true })) {
+      if (dir.isDirectory()) sourceDirs.push(join(nested, dir.name));
+    }
+  }
+}
+
+const sources = new Map();
+for (const source of sourceDirs) {
+  const skillFile = join(source, 'SKILL.md');
   if (!existsSync(skillFile)) continue;
-  const name = readName(skillFile) ?? dir.name;
-  sources.set(name, join(ROOT, 'skills', dir.name));
+  sources.set(readName(skillFile) ?? source.split('/').pop(), source);
 }
 
 const drift = [];
@@ -63,7 +78,7 @@ for (const dir of readdirSync(INSTALL, { withFileTypes: true })) {
 if (drift.length) {
   console.error('安装副本过期：');
   for (const d of drift) console.error('  ' + d);
-  console.error('刷新：npx skills@latest add . -a codebuddy --yes（失败就重跑一次）');
+  console.error('刷新：npx skills@latest add . -a codebuddy --yes --copy');
   process.exit(1);
 }
 console.log('安装副本一致：' + sources.size + ' 个 skill');
