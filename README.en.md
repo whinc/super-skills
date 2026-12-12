@@ -2,50 +2,50 @@
 
 [简体中文](./README.md) | English
 
-A skill collection for coding agents: conversation handoff, memory compaction, React anti-pattern fixes, WeChat Mini Programs, and external repository checks. Skills follow the [Skills spec](https://skills.sh/docs/cli).
+A skill collection for coding agents, distributed through a plugin marketplace. Skills follow the [Skills spec](https://skills.sh/docs/cli).
 
-The marketplace is split into three scenario plugins, versioned independently:
+One section per plugin, listing the skills it contains. The command column only shows commands you type by hand; when installed as a plugin, prefix them with the plugin name, e.g. `/harness:cbc-handoff`. An empty cell means the agent triggers the skill by description.
 
-- `harness`: the lifecycle of conversation context — handoff and memory compaction.
-- `misc`: on-demand technical skills — React anti-patterns and WeChat Mini Programs.
-- `home-repo`: external repository checks.
+## harness
 
-## Skills
+The lifecycle of conversation context: hand work off to a fresh agent, or compact the agent's memory.
 
-| Skill | Plugin | Command | What it does |
-| --- | --- | --- | --- |
-| [codebuddy-handoff](./plugins/harness/skills/codebuddy-handoff/SKILL.md) | `harness` | `/cbc-handoff` | Summarize the current conversation and launch a background agent with `codebuddy --bg`. |
-| [memory-compact](./plugins/harness/skills/memory-compact/SKILL.md) | `harness` | — | Compact agent memory with keep/merge/delete/promote and hold the primary entry under 200 lines / 25 KB. |
-| [react-effects](./plugins/misc/skills/react-effects/SKILL.md) | `misc` | — | Decide whether a `useEffect` is necessary and rewrite it when it is not. |
-| [wechat-miniprogram](./plugins/misc/skills/wechat-miniprogram/SKILL.md) | `misc` | — | Build, preview, and upload Mini Programs and Mini Games, drive the simulator, and integrate CloudBase. |
-| [home-repo](./plugins/home-repo/skills/home-repo/SKILL.md) | `home-repo` | `/home-repo` | List local branches and skills of external repositories. |
+| Skill | Command | Description |
+| --- | --- | --- |
+| cbc-handoff | `/cbc-handoff` | Summarize the current conversation and start a background agent to continue it. |
+| memory-compact |  | Clean up the agent's long-term memory and hold the primary entry under 200 lines / 25 KB. |
 
-Only command names are listed. Skills without a command are triggered by their description. Inside a plugin, prefix the command with the plugin name: `/harness:cbc-handoff`, `/home-repo:home-repo`.
+## misc
+
+Two independent jobs: audit React `useEffect`, and build WeChat Mini Programs.
+
+| Skill | Command | Description |
+| --- | --- | --- |
+| react-effects |  | Decide whether a `useEffect` is necessary and rewrite it when it is not. |
+| wechat-miniprogram |  | Compile, preview, and upload Mini Programs and Mini Games; drive the simulator; integrate CloudBase. |
 
 ## home-repo
 
-Requires a local home-repo repository, by default at `~/Projects/home-repo`. Set `HOME_REPO` to use another path. In that repository, `repos.json` records each repository's purpose and `repos.local.json` records local paths.
+Manage a set of local repositories as one: branch checks and skill inventory.
 
-Input looks like `/home-repo [command] [description]`. Repository names follow the subcommand, separated by spaces.
+| Skill | Command | Description |
+| --- | --- | --- |
+| home-repo | `/home-repo` | List each repository's local branches and skills by subcommand, and route a plain-language request too. |
 
-| Input | Behavior |
+Needs a home-repo directory holding the repository list; set its path with the `HOME_REPO` environment variable.
+
+Input looks like `/home-repo [command] [description]`. Without a subcommand it matches your description, e.g. `/home-repo which branches can be deleted`.
+
+| Subcommand | What it does |
 | --- | --- |
-| `/home-repo` | List subcommands. |
-| `/home-repo branches` | Print a branch table for every repository. |
-| `/home-repo branches openx super-skills` | Only handle these two repositories. |
-| `/home-repo skills` | Print a skill table for every repository. |
-| `/home-repo which branches can be deleted` | Route by description to `branches`. |
+| `branches` | List each repository's local branches with description, state, and recommendation. |
+| `skills` | List the skills under each repository's `.agents/skills`. |
 
-`branches` prints one table per repository: branch, description, state, recommendation. Field meanings are in [branches.md](./plugins/home-repo/skills/home-repo/references/branches.md).
-
-`skills` prints one table per repository: skill, description. It only scans `.agents/skills` in the managed repositories, not `skills/`, `.claude/skills`, or `.codebuddy/skills`. Field meanings are in [skills.md](./plugins/home-repo/skills/home-repo/references/skills.md).
-
-
-The skill is read-only: it never deletes branches or changes git state. The only write is registering a new repository after your confirmation.
+Read-only: it never deletes branches or changes git state. The only write is registering a new repository after your confirmation.
 
 ## Install
 
-Pick one method. Plugins are managed by Claude Code and are not written into your project. The Skills CLI copies files into your project, so you can edit them, but they do not auto-update. Installing both methods gives every skill two copies.
+Pick one method. Claude Code manages plugins and does not write them into your project; the Skills CLI copies files into your project, so you can edit them, but they do not auto-update. Installing both gives every skill two copies.
 
 ### Claude Code plugins
 
@@ -56,11 +56,9 @@ Pick one method. Plugins are managed by Claude Code and are not written into you
 /plugin install home-repo@super-skills
 ```
 
-The first command adds the marketplace; the rest install plugins as needed. For repository checks only, install just `home-repo`.
+The first command adds the marketplace; install the rest as needed. For repository checks only, install just `home-repo`.
 
-When only the manifest is downloaded, Claude Code cannot resolve relative sources like `source: "./plugins/..."`. Add the marketplace from the Git source or a local directory, not from the `marketplace.json` URL.
-
-Each plugin has its own `plugin.json` under `plugins/<plugin>/.claude-plugin/`. The three plugins have independent version lines; a release only bumps the plugins that changed. Steps are in [.agents/skills/plugin-release](./.agents/skills/plugin-release/SKILL.md), which serves this repository only and is not published.
+Add the marketplace from the Git source or a local directory: with only the manifest downloaded, relative sources like `source: "./plugins/..."` cannot be resolved.
 
 ### Skills CLI
 
@@ -70,7 +68,7 @@ See the [Skills CLI docs](https://skills.sh/docs/cli).
 npx skills@latest add whinc/super-skills
 ```
 
-The installer ignores plugin boundaries and lists all 5 skills. Pick the skills and target agent. To install one:
+The installer ignores plugin boundaries and lists all 5 skills. To install one:
 
 ```bash
 npx skills@latest add whinc/super-skills --skill home-repo
