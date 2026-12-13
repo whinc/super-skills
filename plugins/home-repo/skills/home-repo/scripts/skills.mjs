@@ -94,13 +94,47 @@ const collect = (repo) => {
   return out;
 };
 
+// 默认输出 Markdown，agent 原样贴回即可；--json 出事实，供测试与别的脚本消费。
+const escapeCell = (s) => String(s ?? '').replace(/\|/g, '\\|');
+const fixHint = (error) =>
+  error === '未在 repos.local.json 配置路径'
+    ? '；把仓库路径加进 `paths`'
+    : error === '路径不存在'
+      ? '；修正 `repos.local.json` 里的路径，或先 clone'
+      : '';
+
+const renderMarkdown = ({ unknownRepos, repos }) => {
+  const lines = [];
+  if (unknownRepos.length) {
+    lines.push(unknownRepos.map((n) => '`' + n + '`').join('、') + ' 不在 `repos.json` 的仓库清单中。', '');
+    lines.push('可用仓库：' + manifest.map((r) => '`' + r.name + '`').join('、'), '');
+  }
+  for (const repo of repos) {
+    lines.push('## ' + repo.name, '');
+    if (repo.error) {
+      lines.push(repo.error + fixHint(repo.error), '');
+      continue;
+    }
+    if (!repo.skills.length) {
+      lines.push('未发现技能', '');
+      continue;
+    }
+    lines.push('| 技能 | 描述 |', '| --- | --- |');
+    for (const s of repo.skills) lines.push('| ' + s.name + ' | ' + escapeCell(s.description) + ' |');
+    lines.push('');
+  }
+  return lines.join('\n').trimEnd() + '\n';
+};
+
 const wanted = only ? only.split(/[,\s]+/).filter(Boolean) : null;
 const unknown = wanted ? wanted.filter((n) => !manifest.some((r) => r.name === n)) : [];
 const repos = manifest.filter((r) => !wanted || wanted.includes(r.name));
 
-console.log(JSON.stringify({
+const result = {
   homeRepo: root,
   generatedAt: new Date().toISOString(),
   unknownRepos: unknown,
   repos: repos.map(collect),
-}, null, 2));
+};
+
+process.stdout.write(argv.includes('--json') ? JSON.stringify(result, null, 2) + '\n' : renderMarkdown(result));

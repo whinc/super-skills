@@ -28,7 +28,7 @@
     {
       "id": 5,
       "prompt": "/home-repo skills openx",
-      "expected_output": "跑采集脚本，只读 .agents/skills；openx 一个二级标题加一张表，列为 技能/描述，每格是脚本 JSON 的原文，描述整段照搬、不截断不概括；没有技能的仓库写未发现技能而不画空表；名字不在 repos.json 时直接报错并列出可用仓库名，拼写不改写、不 clone、不登记。",
+      "expected_output": "跑一次采集脚本，只读 .agents/skills；脚本直接输出 Markdown，openx 一个二级标题加一张「技能/描述」表，描述原文照抄；回复把 stdout 原样贴回，不重排、不改写；没有技能的仓库写未发现技能而不画空表；名字不在 repos.json 时脚本列出可用仓库名，不 clone、不登记。",
       "files": []
     }
   ]
