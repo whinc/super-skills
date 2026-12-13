@@ -1,6 +1,6 @@
 {
   "name": "home-repo",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "外部仓库的统一入口：branches 巡检本地分支与处置建议，skills 列出各仓技能。",
   "author": {
     "name": "whinc"
