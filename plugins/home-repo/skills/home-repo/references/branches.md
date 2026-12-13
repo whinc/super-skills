@@ -34,7 +34,7 @@ node <本 skill 目录>/scripts/list.mjs
 node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 ```
 
-脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`prLookup`、`branches[]`）。每个分支带 `lastCommit`、`upstream`、`ahead`、`behind`、`merged`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`。
+脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`prLookup`、`branches[]`）。每个分支带 `lastCommit`、`upstream`、`ahead`、`behind`、`upstreamGone`、`merged`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`，以及拼好的 `status` 和 `advice`。
 
 默认分支不进表。默认分支与 origin 不一致时的提示见第 7 步。
 
@@ -50,22 +50,13 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 - 说改了什么，不说为什么。`新增登录失败重试` 而不是 `优化登录体验`。
 - 多块改动用分号接两截：`登录加失败重试；修掉 token 过期不刷新的问题`。
 - 提交是 `wip`、`fix`、`update` 这类没有信息量的词，就据实写「提交信息无描述」，不要编。
-- `uniqueCommits` 为 0 写 `空分支`。
+- `uniqueCommits` 为 0：`merged` 为真说明已并入默认分支，用 `lastCommit.subject` 概括（标题也没信息量时写「已并入默认分支」）；`merged` 为假才是真空分支，写 `空分支`。
 
-## 5 判定处置建议
+## 5 处置建议
 
-按顺序命中即停：
+`advice` 字段由脚本判定，直接照抄，不要自己重算或改写措辞。判定顺序是默认分支 > 空分支 > 有未推送提交 > 有 opened 的 MR/PR > 已合并 > 90 天未提交。`可删除` 的分支若挂着 worktree 或就是当前分支，脚本已在建议里带上 `（先移除 worktree）` / `（先切到别的分支）`。
 
-1. 默认分支 → `别删`（受保护）。
-2. `uniqueCommits` 为 0（空分支，或提交已全部进默认分支）→ `可删除`。没有独有提交，删了不丢东西，未推送也不拦。
-3. 有未推送提交（`ahead` > 0，或 `upstream` 为空，或 upstream 已消失）→ `别删`（会丢改动）。
-4. MR/PR 状态是 opened → `别删`（等合并，附编号）。
-5. 已并入默认分支（`merged` 为真，或 MR/PR 状态是 merged）→ `可删除`。
-6. 其余：全部已推送、无 MR、最后提交超过 90 天 → `可删除`；90 天以内 → `观察`。
-
-`uniqueCommits` 为 `null` 表示算不出来，不要当 0 处理，按第 6 条走。
-
-worktree 和当前分支不参与判定。它们写进状态列，命中的建议照常给：`可删除（先移除 worktree）`、`可删除（先切到别的分支）`。
+`uniqueCommits` 为 `null` 表示算不出基线，脚本按 90 天规则处理，不要当 0 解释给用户。
 
 ## 6 未登记的仓库
 
@@ -82,12 +73,12 @@ worktree 和当前分支不参与判定。它们写进状态列，命中的建�
 
 ## 7 排版
 
-每个仓库一张表，按 `repos.json` 的顺序。仓库名做二级标题，表格三列之外只加一个状态列：
+每个仓库一张表，按 `repos.json` 的顺序。仓库名做二级标题，表格四列：
 
 | 分支 | 描述 | 状态 | 建议 |
 | --- | --- | --- | --- |
 
-状态列放事实，多个用 ` · ` 连：`未推送 +2`、`PR #34 opened`、`worktree: ~/w/openx-fix`、`落后 3`、`当前分支`。worktree 只写主仓库之外的挂载路径，分支就检出在主仓库里时不写。没有可写的事实就留空，不要填「正常」。
+状态列照抄 `status` 字段，它是脚本拼好的 ` · ` 序列（`未推送 +2`、`PR #34 opened`、`已合并`、`worktree: ~/w/openx-fix`、`落后 3`、`当前分支`），不要增删事实。建议列照抄 `advice`。没有事实就留空，不要填「正常」。
 
 只有默认分支的仓库不画空表，写一句「只有 main，无其他本地分支」。
 
@@ -95,7 +86,7 @@ worktree 和当前分支不参与判定。它们写进状态列，命中的建�
 
 默认分支和 origin 不一致时（本地领先或落后），在表末单独说一句，例如：`openx main 领先 origin/main 1 个提交`。
 
-表末最后一行，列出未检测的项目和修复命令，例如：`gh 未登录，openx 的 PR 状态未检测；修复：gh auth login`。
+表末最后一行只写真正缺检测的项和修复命令：`gh` 未登录时写 `gh 未登录，openx 的 PR 状态未检测；修复：gh auth login`；`prLookup.status` 为 `partial` 时写 PR 数到达上限、可能有漏项。远端不是 GitHub（`no-provider`）时 PR 本来就不适用，不算未检测，不要写。
 
 表格文字按 technical-writing 规范：
 

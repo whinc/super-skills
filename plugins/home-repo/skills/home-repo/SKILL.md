@@ -19,4 +19,4 @@ argument-hint: "[command] [description]"
 | `branches` | 列出外部仓库的本地分支、分支描述、状态和处置建议 | [references/branches.md](references/branches.md)：每仓一张「分支 / 描述 / 状态 / 建议」表 |
 | `skills` | 列出外部仓库 `.agents/skills` 下的技能名称与描述 | [references/skills.md](references/skills.md)：脚本直接出 Markdown，原样贴回 |
 
-路由只按描述里出现的事实判断：提到分支、合并、MR/PR、worktree、删分支、整理分支，都走 `branches`；提到技能、skill、SKILL.md、能力清单，走 `skills`。描述模糊时列出子命令让用户选，不要猜。
+路由只按描述里出现的事实判断：提到分支、合并、MR/PR、worktree、删分支、整理分支，都走 `branches`；提到技能、skill、SKILL.md、能力清单，走 `skills`。描述模糊，或一句话同时命中两个子命令时，列出子命令让用户选，不要猜。

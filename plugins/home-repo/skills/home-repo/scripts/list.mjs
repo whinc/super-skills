@@ -2,7 +2,7 @@
 // 采集 home-repo 登记仓库的本地分支事实，输出 JSON 给 agent 排版。
 // 只读。不删除分支，不改 git 状态。
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -101,10 +101,16 @@ const loadPrs = (provider, slug) => {
   try {
     const list = JSON.parse(r.out);
     const map = {};
+    // 同一分支可能有多条 PR；保留 opened，其次编号最大的。gh 的返回顺序不保证。
     for (const pr of list) {
       const head = pr.headRefName;
       if (!head) continue;
-      map[head] = { number: pr.number, state: normState(pr.state), url: pr.url };
+      const next = { number: pr.number, state: normState(pr.state), url: pr.url };
+      const prev = map[head];
+      const better = !prev
+        || (prev.state !== 'opened' && next.state === 'opened')
+        || (prev.state === next.state && next.number > prev.number);
+      if (better) map[head] = next;
     }
     return partial(list, map);
   } catch {
@@ -123,6 +129,18 @@ const defaultRef = (dir) => {
   return null;
 };
 
+// /tmp 与 /private/tmp 这类软链会让主 worktree 看起来像挂载点
+const samePath = (a, b) => {
+  const real = (p) => {
+    try {
+      return realpathSync(p);
+    } catch {
+      return p;
+    }
+  };
+  return real(a) === real(b);
+};
+
 const worktreeMap = (dir) => {
   const r = git(dir, ['worktree', 'list', '--porcelain']);
   const map = {};
@@ -135,6 +153,42 @@ const worktreeMap = (dir) => {
   }
   for (const line of r.out.split('\n')) if (line.startsWith('worktree ')) paths.push(line.slice(9));
   return { map, paths };
+};
+
+// ---- 状态与建议 ----
+// 状态列与建议都由脚本判定：规则固定，交给 agent 复述只会漂移。
+const DAY = 86400000;
+
+const statusOf = (b, def, repoPath) => {
+  const facts = [];
+  if (b.ahead > 0) facts.push('未推送 +' + b.ahead);
+  else if (!b.upstream && b.uniqueCommits > 0) facts.push('未推送');
+  if (b.upstreamGone) facts.push('upstream 已删除');
+  if (b.pr) facts.push('PR #' + b.pr.number + ' ' + b.pr.state);
+  if (b.merged && b.name !== def) facts.push('已合并');
+  if (b.worktree && !samePath(b.worktree, repoPath)) facts.push('worktree: ' + b.worktree);
+  if (b.behind > 0) facts.push('落后 ' + b.behind);
+  if (b.current) facts.push('当前分支');
+  return facts.join(' · ');
+};
+
+// 顺序判定，命中即停：默认分支 > 空分支 > 未推送 > opened 的 PR > 已合并 > 90 天。
+const adviceOf = (b, def) => {
+  if (b.name === def) return '别删';
+  if (b.uniqueCommits === 0) return '可删除';
+  if (b.ahead > 0 || !b.upstream || b.upstreamGone) return '别删（会丢改动）';
+  if (b.pr?.state === 'opened') return '别删（等合并 #' + b.pr.number + '）';
+  if (b.merged || b.pr?.state === 'merged') return '可删除';
+  const days = (Date.now() - Date.parse(b.lastCommit.date)) / DAY;
+  return days > 90 ? '可删除' : '观察';
+};
+
+// 可删除但有前置动作时一并写进建议，免得用户删完报错。
+const withPrereq = (advice, b, repoPath) => {
+  if (!advice.startsWith('可删除')) return advice;
+  if (b.worktree && !samePath(b.worktree, repoPath)) return advice + '（先移除 worktree）';
+  if (b.current) return advice + '（先切到别的分支）';
+  return advice;
 };
 
 const collect = (repo) => {
@@ -179,7 +233,7 @@ const collect = (repo) => {
     const merged = def ? git(dir, ['merge-base', '--is-ancestor', name, def]).ok : false;
     const commitList = mb ? git(dir, ['log', '--format=%s', '--no-merges', '-n', '20', mb + '..' + name]).out : '';
 
-    return {
+    const branch = {
       name,
       lastCommit: { date: date || null, subject: subject || null },
       upstream: upstream || null,
@@ -193,6 +247,9 @@ const collect = (repo) => {
       current: name === out.currentBranch,
       pr: prs.map[name] ?? null,
     };
+    branch.status = statusOf(branch, def, dir);
+    branch.advice = withPrereq(adviceOf(branch, def), branch, dir);
+    return branch;
   });
   return out;
 };

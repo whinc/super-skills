@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // list.mjs 的夹具测试。不碰真实仓库，全部在临时目录里造。
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,8 @@ const git = (dir, ...args) =>
 
 const commit = (dir, msg, allowEmpty = false) =>
   git(dir, 'commit', '-q', ...(allowEmpty ? ['--allow-empty'] : []), '-m', msg);
+
+const staleDate = new Date(Date.now() - 200 * 864e5).toISOString();
 
 const failures = [];
 const check = (cond, msg) => { if (!cond) failures.push(msg); };
@@ -56,6 +58,24 @@ try {
   git(demo, 'checkout', '-q', 'main');
   git(demo, 'merge', '-q', '--no-ff', '-m', 'merge d', 'feat/merged');
 
+  // 本地未推送分支
+  git(demo, 'checkout', '-q', '-b', 'feat/local', 'main');
+  writeFileSync(join(demo, 'e.txt'), 'e\n');
+  git(demo, 'add', '.');
+  commit(demo, 'feat: e');
+  git(demo, 'checkout', '-q', 'main');
+
+  // 已推送、200 天没动的分支：交给 90 天规则
+  git(demo, 'checkout', '-q', '-b', 'feat/stale', 'main');
+  writeFileSync(join(demo, 'f.txt'), 'f\n');
+  git(demo, 'add', '.');
+  execFileSync('git', ['-C', demo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'feat: f'], {
+    encoding: 'utf8',
+    env: { ...process.env, GIT_AUTHOR_DATE: staleDate, GIT_COMMITTER_DATE: staleDate },
+  });
+  git(demo, 'push', '-q', '-u', 'origin', 'feat/stale');
+  git(demo, 'checkout', '-q', 'main');
+
   writeFileSync(join(home, 'repos.json'), JSON.stringify([
     { name: 'demo', description: 'd', remote: '', readFirst: '', notes: '' },
     { name: 'nopath', description: 'n', remote: '', readFirst: '', notes: '' },
@@ -77,6 +97,17 @@ try {
   check(branch('feat/merged').merged === true, 'feat/merged 应标记为已合并');
   check(branch('feat/merged').uniqueCommits === 0, '已合并分支的独有提交应为 0');
 
+  // 建议与状态列：顺序判定的结果由脚本给，agent 只照抄
+  check(branch('main').advice === '别删', '默认分支应为别删，实际 ' + branch('main').advice);
+  check(branch('feat/empty').advice === '可删除', '空分支应为可删除，实际 ' + branch('feat/empty').advice);
+  check(branch('feat/merged').advice === '可删除', '已合并分支应为可删除，实际 ' + branch('feat/merged').advice);
+  check(branch('feat/merged').status === '已合并', '已合并分支的状态列应为已合并，实际 ' + branch('feat/merged').status);
+  check(branch('feat/a').advice === '观察', '已推送且 90 天内的分支应为观察，实际 ' + branch('feat/a').advice);
+  check(branch('feat/a').status === '', '已推送未落后的分支状态列应为空，实际 ' + JSON.stringify(branch('feat/a').status));
+  check(branch('feat/local').advice === '别删（会丢改动）', '未推送分支应为别删，实际 ' + branch('feat/local').advice);
+  check(branch('feat/local').status === '未推送', '未推送分支的状态列应为未推送，实际 ' + branch('feat/local').status);
+  check(branch('feat/stale').advice === '可删除', '200 天未提交的已推送分支应为可删除，实际 ' + branch('feat/stale').advice);
+
   const subset = run('--repos', 'demo nopath');
   check(subset.repos.length === 2, '空格分隔应选中 2 个仓库，实际 ' + subset.repos.length);
   check(subset.repos.find((r) => r.name === 'nopath').error === '未在 repos.local.json 配置路径', '缺路径的仓库应报错');
@@ -90,6 +121,13 @@ try {
   const other = run('--repos', 'demo');
   check(other.repos[0].provider === null, '非 GitHub 远端不应有 provider');
   check(other.repos[0].prLookup.status === 'no-provider', '非 GitHub 远端不应查 PR');
+
+  // 软链路径：主 worktree 不该被当成挂载点写进状态列
+  const link = join(tmp, 'demo-link');
+  symlinkSync(demo, link);
+  writeFileSync(join(home, 'repos.local.json'), JSON.stringify({ paths: { demo: link } }));
+  const mainStatus = run('--repos', 'demo').repos[0].branches.find((b) => b.name === 'main').status;
+  check(!mainStatus.includes('worktree'), '软链路径下的主 worktree 不应进状态列，实际 ' + mainStatus);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -99,4 +137,4 @@ if (failures.length) {
   for (const f of failures) console.error('  ' + f);
   process.exit(1);
 }
-console.log('list.mjs 测试通过：10 项断言');
+console.log('list.mjs 测试通过：18 项断言');
