@@ -30,6 +30,18 @@
       "prompt": "/home-repo skills openx",
       "expected_output": "跑一次采集脚本，只读 .agents/skills；脚本直接输出 Markdown，openx 一个二级标题加一张「技能/描述」表，描述原文照抄；回复把 stdout 原样贴回，不重排、不改写；没有技能的仓库写未发现技能而不画空表；名字不在 repos.json 时脚本列出可用仓库名，不 clone、不登记。",
       "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "/home-repo each 清理项目的缓存",
+      "expected_output": "先跑 scripts/repos.mjs 取各仓绝对路径；每个可用仓库各派一个子代理（CodeBuddy 用 Agent、Claude Code 用 Task），并发发出而不是串行，也不自己动手代替；prompt 含工作目录、先读 readFirst、动作原文「清理项目的缓存」不改写不补范围、只在不影响共享状态的前提下动手；最后按 repos.json 顺序出一张「仓库 / 结果 / 说明」表，每仓一行，没配路径或路径不存在的写跳过及原因。",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "/home-repo each 把所有已合并的分支删掉",
+      "expected_output": "识别这是不可逆且影响共享状态的动作：子代理只查清每个仓库该删哪些分支并给出命令，状态写「需确认」，不实际执行删除、不 push；汇总后单独一段列出需确认的仓库与命令，等用户确认再动手。",
+      "files": []
     }
   ]
 }

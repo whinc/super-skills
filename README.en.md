@@ -26,11 +26,11 @@ Two independent jobs: audit React `useEffect`, and build WeChat Mini Programs.
 
 ## home-repo
 
-Manage a set of local repositories as one: branch checks and skill inventory.
+Manage a set of local repositories as one: branch checks, skill inventory, and running the same action in every repository.
 
 | Skill | Command | Description |
 | --- | --- | --- |
-| home-repo | `/home-repo` | List each repository's local branches and skills by subcommand, and route a plain-language request too. |
+| home-repo | `/home-repo` | List each repository's local branches and skills, or run one action in every repository; a plain-language request routes too. |
 
 Needs a home-repo directory holding the repository list; set its path with the `HOME_REPO` environment variable.
 
@@ -40,8 +40,9 @@ Input looks like `/home-repo [command] [description]`. Without a subcommand it m
 | --- | --- |
 | `branches` | List each repository's local branches with description, state, and recommendation. |
 | `skills` | List the skills under each repository's `.agents/skills`. |
+| `each` | Run your action in every repository through one subagent per repository, then report each result. |
 
-Read-only: it never deletes branches or changes git state. The only write is registering a new repository after your confirmation.
+`branches` and `skills` are read-only: they never delete branches or change git state. The only write is registering a new repository after your confirmation. `each` runs your action inside each repository, so whether it writes is up to the action; irreversible steps such as pushes and releases only get a command, pending your confirmation.
 
 ## Install
 

@@ -14,7 +14,7 @@ Skill 以自包含目录分发：Skills CLI 只复制 skill 目录本身，仓�
 
 两处 skill 目录，用途不同：`plugins/*/skills/` 随插件发布，给别人安装；`.agents/skills/` 只服务本仓（例如发版流程 `plugin-release`），`.codebuddy/skills`、`.claude/skills` 下放指向它的软链。仓库自用的 skill 放 `.agents/`，不要混进 `plugins/*/skills/`。
 
-三个插件，按场景划分：`harness`（会话交接、memory 压缩）、`misc`（React effects、微信小程序）、`home-repo`（仓库巡检）。插件根是 `plugins/<plugin>/`，skill 在其 `skills/` 下，manifest 在 `.claude-plugin/plugin.json`。Skills CLI 扫描整个仓库，一条命令能装到 5 个 skill。本地 CodeBuddy 刷新用 `npx skills add . -a codebuddy --yes --copy`（默认链接模式在本机报 EPERM），改完 skill 后刷新安装副本，并运行该 skill 的 `evals/` 验证。
+三个插件，按场景划分：`harness`（会话交接、memory 压缩）、`misc`（React effects、微信小程序）、`home-repo`（仓库巡检与批量执行）。插件根是 `plugins/<plugin>/`，skill 在其 `skills/` 下，manifest 在 `.claude-plugin/plugin.json`。Skills CLI 扫描整个仓库，一条命令能装到 5 个 skill。本地 CodeBuddy 刷新用 `npx skills add . -a codebuddy --yes --copy`（默认链接模式在本机报 EPERM），改完 skill 后刷新安装副本，并运行该 skill 的 `evals/` 验证。
 
 ### Bilingual README
 
