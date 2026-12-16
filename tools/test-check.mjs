@@ -65,6 +65,7 @@ try {
   check(ok.permissions.exists && ok.permissions.current.read && ok.permissions.current.write, '权限应覆盖当前仓库读写');
   check(ok.permissions.paths.length === 1 && ok.permissions.paths[0].read && ok.permissions.paths[0].write, '权限应覆盖 repos.local 路径');
   check(ok.permissions.missingRead.length === 0 && ok.permissions.missingWrite.length === 0, '不应有缺权限项');
+  check(ok.selfCheck === null, '普通仓库不应输出 selfCheck');
 
   // 2 未登记 + 无 AGENTS.md + 无权限 + 无技能目录
   const g = run(gamma);
@@ -104,6 +105,50 @@ try {
   // 6 cwd 是 home-repo 本身
   const self = run(home);
   check(self.current.isHomeRepo === true, '在 home-repo 内应标 isHomeRepo');
+  check(Boolean(self.selfCheck), '在 home-repo 内应输出 selfCheck');
+  const sc = self.selfCheck;
+  check(sc.manifest.count === 1 && sc.manifest.invalidEntries.length === 0 && sc.manifest.duplicates.length === 0, 'selfCheck 清单应 1 条且无缺字段/重名');
+  check(sc.manifest.readFirstMissing.length === 0 && sc.manifest.entries.length === 1 && sc.manifest.entries[0].remoteMatches === true, 'selfCheck 清单条目 remote 与 readFirst 应一致');
+  check(sc.local.missingPaths.length === 0 && sc.local.orphanPaths.length === 0, 'selfCheck 本机路径应无缺失或清单外条目');
+  check(sc.local.missingDirs.length === 0 && sc.local.notGit.length === 0 && sc.local.remoteMismatch.length === 0, 'selfCheck 本机路径应存在且 remote 一致');
+  check(sc.permissions.desired.join(',') === 'alpha', 'selfCheck desired 应为已 clone 的清单仓库');
+  check(sc.permissions.missingRead.length === 0 && sc.permissions.missingWrite.length === 0 && sc.permissions.extraRead.length === 0 && sc.permissions.extraWrite.length === 0 && sc.permissions.readWriteMismatch.length === 0, 'selfCheck 权限配置应对齐');
+  check(sc.entryDoc.agentsMd === false && sc.skillsLayout.agentsSkills === false, 'selfCheck 应报告 home-repo 自身入口文档与技能目录现状');
+
+  // 6b home-repo 自身 drift：清单、路径、权限各类不一致
+  const homeBad = join(tmp, 'home-bad');
+  initRepo(homeBad);
+  writeFileSync(join(homeBad, 'repos.json'), JSON.stringify([
+    { name: 'alpha', description: '夹具仓库', remote: 'git@github.com:whinc/wrong.git', readFirst: 'MISSING.md', notes: '' },
+    { name: 'alpha2', remote: 'git@github.com:whinc/alpha2.git', readFirst: 'AGENTS.md', notes: '' },
+    { name: 'alpha2', description: '重复条目', remote: 'git@github.com:whinc/alpha2.git', readFirst: 'AGENTS.md', notes: '' },
+    { name: 'ghost', description: '未配路径', remote: null, readFirst: 'AGENTS.md', notes: '' },
+  ]));
+  const missingDir = join(tmp, 'missing-dir');
+  writeFileSync(join(homeBad, 'repos.local.json'), JSON.stringify({
+    paths: { alpha, alpha2: missingDir, ghost2: gamma },
+    root: missingDir,
+  }));
+  mkdirSync(join(homeBad, '.codebuddy'), { recursive: true });
+  writeFileSync(join(homeBad, '.codebuddy', 'settings.local.json'), JSON.stringify({
+    permissions: { additionalDirectories: [alpha2] },
+    sandbox: { filesystem: { allowWrite: [gamma] } },
+  }));
+  const drift = JSON.parse(execFileSync('node', [SCRIPT, '--root', homeBad], { cwd: homeBad, encoding: 'utf8' }));
+  const ds = drift.selfCheck;
+  check(ds.manifest.invalidEntries.some((e) => e.name === 'alpha2' && e.missingFields.includes('description')), 'selfCheck 应报缺 description 的条目');
+  check(ds.manifest.duplicates.includes('alpha2'), 'selfCheck 应报重复的 name');
+  check(ds.manifest.readFirstMissing.some((e) => e.name === 'alpha' && e.readFirst === 'MISSING.md'), 'selfCheck 应报 readFirst 文件不存在');
+  check(ds.local.missingPaths.includes('ghost'), 'selfCheck 应报清单条目缺本机路径');
+  check(ds.local.orphanPaths.includes('ghost2'), 'selfCheck 应报清单外的本机路径');
+  check(ds.local.missingDirs.some((e) => e.name === 'alpha2'), 'selfCheck 应报路径不存在');
+  check(ds.local.root && ds.local.root.exists === false, 'selfCheck 应报 root 不存在');
+  check(ds.local.remoteMismatch.some((e) => e.name === 'alpha' && e.manifestRemote === 'git@github.com:whinc/wrong.git'), 'selfCheck 应报 remote 与清单不一致');
+  check(ds.permissions.desired.join(',') === 'alpha', 'selfCheck desired 只含已 clone 的清单仓库，实际 ' + ds.permissions.desired.join(','));
+  check(ds.permissions.missingRead.includes('alpha') && ds.permissions.missingWrite.includes('alpha'), 'selfCheck 应报缺读写权限的仓库');
+  check(ds.permissions.extraRead.some((p) => p.endsWith('/alpha2')) && ds.permissions.extraWrite.some((p) => p.endsWith('/gamma')), 'selfCheck 应报配置多出的路径');
+  check(ds.permissions.readWriteMismatch.some((e) => e.path.endsWith('/alpha2') && e.read && !e.write) && ds.permissions.readWriteMismatch.some((e) => e.path.endsWith('/gamma') && !e.read && e.write), 'selfCheck 应报读写列表不对应的路径');
+  check(ds.entryDoc.agentsMd === false && ds.entryDoc.readme === false, 'selfCheck 应报 home-repo 自身缺 AGENTS.md/README.md');
 
   // 7 home-repo 缺文件不中断
   const bareHome = join(tmp, 'bare-home');

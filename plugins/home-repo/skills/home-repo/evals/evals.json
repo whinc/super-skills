@@ -60,6 +60,12 @@
       "prompt": "/home-repo init（只做到计划与确认，不落盘）",
       "expected_output": "识别 init 子命令并读 references/init.md；目标仓库取 cwd 的 git 根，先读 home-repo 的 AGENTS.md/README，再跑 scripts/check.mjs；输出五行「步骤 / 结果 / 说明」计划表，步骤为登记、本机路径、入口文档、读/写权限、索引重建/技能目录布局，结果只取 将更新/将创建/将新增/已一致/需人工/仅提示；说明列写具体字段与旧值→新值；表下列出 home-repo 文档给出的重建与权限同步人工命令或注明文档未说明；在用户确认前不改 repos.json、repos.local.json、AGENTS.md，不执行 home-repo 自己的脚本，不提交不推送；换机器时以 home-repo 自己的文档为准，不硬编码具体脚本名。",
       "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "/home-repo init（cwd 是 home-repo 本身）",
+      "expected_output": "识别 current.isHomeRepo 为 true 后不拒绝也不登记 home-repo 自己，转入 references/init.md 的核验模式：先读 home-repo 的 AGENTS.md/README，再跑 scripts/check.mjs 并只看 selfCheck；只读核验四类事实（repos.json 条目字段/重名/readFirst/remote 与实际仓库是否一致、repos.local.json 的缺失路径/清单外路径/不存在目录/非 git/remote 不一致、additionalDirectories 与 allowWrite 相对已 clone 清单仓库的缺失/多余/互不对应、home-repo 自身入口文档与 .agents/skills）；输出五行「步骤 / 结果 / 说明」核验表，结果只取 已一致/需人工/仅提示，说明逐条写出仓库名与具体值；需人工时表下列出 home-repo 文档给出的修复、权限同步与重建索引命令或注明文档未说明；不改任何文件、不执行 home-repo 自己的脚本、不提交不推送。",
+      "files": []
     }
   ]
 }

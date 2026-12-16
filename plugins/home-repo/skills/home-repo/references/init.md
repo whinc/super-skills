@@ -1,6 +1,6 @@
 # init
 
-把当前仓库初始化成 home-repo 友好的仓库：登记进 home-repo、补齐入口文档、检查本机路径与 harness 权限配置。
+把当前仓库初始化成 home-repo 友好的仓库：登记进 home-repo、补齐入口文档、检查本机路径与 harness 权限配置。当前仓库就是 home-repo 本身时不登记，转入只读核验模式（第 6 节），检查清单、本机路径与 harness 配置是否与实际同步。
 
 只改三处文件：当前仓库的入口文档（通常 `AGENTS.md`），以及 home-repo 的清单文件（如 `repos.json`）与本机路径文件（如 `repos.local.json`）。不提交，不推送，不跑 home-repo 自己的脚本；文档里写明的重建索引、权限同步命令列给用户执行。
 
@@ -9,7 +9,8 @@
 当前仓库是会话 cwd 的 git 根目录。以下情况说明用法并结束，不改任何文件：
 
 - cwd 不在 git 仓库里。
-- cwd 就是 home-repo 本身（`check.mjs` 输出 `current.isHomeRepo` 为 true）。
+
+cwd 就是 home-repo 本身（`check.mjs` 输出 `current.isHomeRepo` 为 true）时走第 6 节的核验模式，不登记 home-repo 自己。
 
 home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO` 覆盖。
 
@@ -33,12 +34,13 @@ node <本 skill 目录>/scripts/check.mjs
 - `entryDoc`：`readFirst`、`exists`、`agentsMd`、`codebuddyMd`。
 - `skillsLayout`：`agentsSkills`。
 - `permissions`：`current`（`read` / `write`）、`paths[]`（repos.local.json 每条路径的读写覆盖）、`missingRead`、`missingWrite`。
+- `selfCheck`：只在 cwd 是 home-repo 本身时非 null，字段见第 6 节。
 
 home-repo 缺文件或缺某一项时对应字段为 `false` / `null` / `error`，不中断其它项。
 
 ## 4 出计划等确认
 
-根据事实拟出改动计划，先按第 6 步格式出计划表发给用户，**停下等确认**；用户确认后才写入。用户否决某一行就只跳过那一行。
+根据事实拟出改动计划，先按第 7 步格式出计划表发给用户，**停下等确认**；用户确认后才写入。用户否决某一行就只跳过那一行。
 
 登记（清单文件）：
 
@@ -69,7 +71,26 @@ home-repo 缺文件或缺某一项时对应字段为 `false` / `null` / `error`�
 
 写完重跑一次 `check.mjs` 复核，按复核结果出结果表：登记齐全、路径指向当前仓库且与清单匹配、入口文档存在。写入前已经一致就什么都不改，结果表写「已一致」。
 
-## 6 排版
+## 6 核验模式（cwd 是 home-repo 本身）
+
+不登记、不改任何文件、不执行 home-repo 自己的脚本，只读核验 home-repo 自身的清单、本机路径与 harness 配置。先按第 2 步读 home-repo 的 `AGENTS.md` 与 `README.md`，再按第 3 步运行 `check.mjs`，只看 `selfCheck`（其它字段是普通模式给单个仓库用的）。
+
+核对四类事实：
+
+- 清单（repos.json）：`selfCheck.manifest.invalidEntries`（缺必填字段的条目）、`duplicates`（重名）、`readFirstMissing`（登记的 `readFirst` 文件在对应仓库不存在）、`entries[].remoteMatches`（清单 `remote` 与该仓库实际 origin 不一致）。
+- 本机路径（repos.local.json）：`selfCheck.local.missingPaths`（清单有条目没配路径）、`orphanPaths`（配了路径但清单无此条目）、`missingDirs`（路径不存在）、`notGit`（路径不是 git 仓库）、`remoteMismatch`（实际 origin 与清单不一致）、`root`（配置的 root 不存在）。目录名与 `name` 不同不算问题，以 `remoteMatches` 为准。
+- 读/写权限（harness 配置）：`selfCheck.permissions`。`desired` 是已 clone 的清单仓库，这些路径应同时在读列表（如 `permissions.additionalDirectories`）与写列表（如 `sandbox.filesystem.allowWrite`）；`missingRead` / `missingWrite` 是缺的仓库名，`extraRead` / `extraWrite` 是配置里多出的路径，`readWriteMismatch` 是两个列表没一一对应的路径。
+- 入口文档与技能目录：`selfCheck.entryDoc.agentsMd` / `.readme`，`selfCheck.skillsLayout.agentsSkills`。
+
+按第 7 步出核验表，步骤列仍是五行，结果列只取「已一致」「需人工」「仅提示」：
+
+- 已一致：该项检查全部通过；说明写通过的事实（如「7 个条目字段齐全，remote 与 readFirst 一致」）。
+- 需人工：有任何缺字段、不一致、缺权限或多出权限；说明逐条写出仓库名与值（如 `openx: remote 清单 git@…，实际 git@…`、`缺 allowWrite: super-skills`、`配置多出: /path`、`清单外路径: foo`），并在表下「待人工」列出 home-repo 文档给出的修复与同步命令，文档没写就写「文档未说明」。
+- 仅提示：`skillsLayout.agentsSkills` 为 false（缺 `.agents/skills`）等非必须项；索引重建不自动跑，按 home-repo 文档的重建命令写进说明或「待人工」。
+
+核验模式只报告，不写入修复；用户要改清单或权限配置时再另开动作。
+
+## 7 排版
 
 计划表与结果表同格式，步骤列固定五行（清单文件不叫 `repos.json` 时括号里写实际文件名）：
 
@@ -81,8 +102,8 @@ home-repo 缺文件或缺某一项时对应字段为 `false` / `null` / `error`�
 | 读/写权限（harness 配置） |  |  |
 | 索引重建 / 技能目录布局 |  |  |
 
-结果列只取下面的词：计划表用「将更新」「将创建」「将新增」「已一致」「需人工」「仅提示」，结果表用「已完成」「已一致」「待人工」「跳过」。说明列只写事实：改了哪个字段（`remote: 旧值 → 新值`）、追加了新条目、创建了哪个文件、缺哪条路径或哪项权限；不写「已处理完成」这类空话。
+结果列只取下面的词：计划表用「将更新」「将创建」「将新增」「已一致」「需人工」「仅提示」，结果表用「已完成」「已一致」「待人工」「跳过」，核验模式的表用「已一致」「需人工」「仅提示」。说明列只写事实：改了哪个字段（`remote: 旧值 → 新值`）、追加了新条目、创建了哪个文件、缺哪条路径或哪项权限；不写「已处理完成」这类空话。
 
 表下单独一段「待人工」，逐条列 home-repo 文档给出的重建索引、权限同步等命令，原样照抄；文档没写的写「文档未说明」。没有待人工项就省略整段。
 
-完成判据：不是 git 仓库或 cwd 是 home-repo 本身时未改任何文件；写入前出过计划表并等到用户确认；只改了约定三处文件，未执行 home-repo 自己的脚本，未提交未推送；结果表五行齐全、结果列只取规定词、说明是具体事实；表下已列全部待人工命令或「文档未说明」，没有则整段省略；写入后重跑过 `check.mjs`。
+完成判据：不是 git 仓库时未改任何文件；cwd 是 home-repo 本身时按核验模式只读核验、出五行表、未改任何文件、未跑 home-repo 的脚本；普通模式写入前出过计划表并等到用户确认；只改了约定三处文件，未执行 home-repo 自己的脚本，未提交未推送；结果表五行齐全、结果列只取规定词、说明是具体事实；表下已列全部待人工命令或「文档未说明」，没有则整段省略；普通模式写入后重跑过 `check.mjs`。

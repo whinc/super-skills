@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 检查当前仓库相对 home-repo 的登记、本机路径、入口文档、技能目录与 harness 权限配置，输出 JSON 给 init 排版。
+// cwd 是 home-repo 本身时额外输出 selfCheck：核验清单、本机路径、权限配置与自身入口文档。
 // 只读。不做任何修改。
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -156,6 +157,145 @@ const currentPermissions = {
   write: currentPath ? coveredBy(writeList, currentPath) : null,
 };
 
+// ---- cwd 是 home-repo 本身时的只读核验 ----
+const currentIsHomeRepo = Boolean(currentPath && samePath(currentPath, root));
+const normPath = (p) => {
+  try {
+    return realpathSync(resolve(expand(p)));
+  } catch {
+    return resolve(expand(p));
+  }
+};
+
+const selfCheck = (() => {
+  if (!currentIsHomeRepo) return null;
+  const manifestList = manifest ?? [];
+  const names = manifestList.map((r) => (r && typeof r === 'object' ? r.name : null));
+
+  const invalidEntries = manifestList
+    .map((r, index) => {
+      if (!r || typeof r !== 'object') return { index, name: null, missingFields: [...REQUIRED] };
+      const fields = REQUIRED.filter((k) => {
+        if (!(k in r)) return true;
+        if (k === 'remote') return false;
+        if (k === 'notes') return r[k] === null || r[k] === undefined;
+        return !String(r[k] ?? '').trim();
+      });
+      return fields.length ? { index, name: r.name ?? null, missingFields: fields } : null;
+    })
+    .filter(Boolean);
+  const duplicates = [...new Set(names.filter((n) => n && names.filter((x) => x === n).length > 1))];
+  const manifestNames = names.filter(Boolean);
+
+  const localPaths =
+    local.paths && typeof local.paths === 'object' && !Array.isArray(local.paths) ? local.paths : {};
+  const rawPathOf = (name) => {
+    const raw = localPaths[name];
+    return typeof raw === 'string' && raw.trim() ? raw : null;
+  };
+  const missingPaths = manifestNames.filter((n) => !rawPathOf(n));
+  const orphanPaths = Object.keys(localPaths).filter((n) => !manifestNames.includes(n));
+
+  const entries = [];
+  for (const r of manifestList) {
+    const name = r && typeof r === 'object' ? r.name : null;
+    if (!name) continue;
+    const dir = dirOf(name);
+    if (!dir) continue;
+    const pathExists = existsSync(dir);
+    const isGit = pathExists && git(dir, ['rev-parse', '--is-inside-work-tree']).out === 'true';
+    const actualRemote = isGit ? git(dir, ['remote', 'get-url', 'origin']).out || null : null;
+    const rf = typeof r.readFirst === 'string' && r.readFirst.trim() ? r.readFirst.trim() : null;
+    entries.push({
+      name,
+      remote: r.remote ?? null,
+      readFirst: rf,
+      path: dir,
+      pathExists,
+      isGit,
+      actualRemote,
+      remoteMatches: isGit ? sameRemote(r.remote ?? null, actualRemote) : null,
+      nameMatches: basename(dir) === name,
+      readFirstExists: pathExists && rf ? existsSync(join(dir, rf)) : null,
+    });
+  }
+
+  const readFirstMissing = entries
+    .filter((e) => e.readFirstExists === false)
+    .map((e) => ({ name: e.name, readFirst: e.readFirst }));
+  const missingDirs = entries.filter((e) => !e.pathExists).map((e) => ({ name: e.name, path: e.path }));
+  const notGit = entries
+    .filter((e) => e.pathExists && !e.isGit)
+    .map((e) => ({ name: e.name, path: e.path }));
+  const remoteMismatch = entries
+    .filter((e) => e.isGit && e.remoteMatches === false)
+    .map((e) => ({ name: e.name, manifestRemote: e.remote, actualRemote: e.actualRemote }));
+
+  // 期望进权限配置的是已 clone 的清单仓库，与 home-repo 的权限同步语义一致
+  const desiredEntries = entries.filter((e) => e.isGit);
+  const desiredPaths = desiredEntries.map((e) => e.path);
+  const missingRead = desiredEntries.filter((e) => !coveredBy(readList, e.path)).map((e) => e.name);
+  const missingWrite = desiredEntries.filter((e) => !coveredBy(writeList, e.path)).map((e) => e.name);
+  const extraRead = readList.filter(
+    (p) => typeof p === 'string' && !desiredPaths.some((d) => samePath(d, p))
+  );
+  const extraWrite = writeList.filter(
+    (p) => typeof p === 'string' && !desiredPaths.some((d) => samePath(d, p))
+  );
+  const readSet = new Set(readList.filter((p) => typeof p === 'string').map(normPath));
+  const writeSet = new Set(writeList.filter((p) => typeof p === 'string').map(normPath));
+  const readWriteMismatch = [...new Set([...readSet, ...writeSet])]
+    .filter((p) => readSet.has(p) !== writeSet.has(p))
+    .map((p) => ({ path: p, read: readSet.has(p), write: writeSet.has(p) }));
+
+  const rootRaw = typeof local.root === 'string' && local.root.trim() ? local.root : null;
+  const rootPath = rootRaw ? resolve(expand(rootRaw)) : null;
+
+  return {
+    manifest: {
+      file: manifestFile,
+      exists: manifestRaw.exists,
+      error: manifestError,
+      count: manifest ? manifest.length : null,
+      invalidEntries,
+      duplicates,
+      readFirstMissing,
+      entries,
+    },
+    local: {
+      file: localFile,
+      exists: localRaw.exists,
+      error: localRaw.exists ? localRaw.error : null,
+      root: rootRaw ? { raw: rootRaw, path: rootPath, exists: existsSync(rootPath) } : null,
+      missingPaths,
+      orphanPaths,
+      missingDirs,
+      notGit,
+      remoteMismatch,
+    },
+    permissions: {
+      file: settingsFile,
+      exists: settingsRaw.exists,
+      error: settingsRaw.exists ? settingsRaw.error : null,
+      readList,
+      writeList,
+      desired: desiredEntries.map((e) => e.name),
+      missingRead,
+      missingWrite,
+      extraRead,
+      extraWrite,
+      readWriteMismatch,
+    },
+    entryDoc: {
+      agentsMd: existsSync(join(root, 'AGENTS.md')),
+      readme: existsSync(join(root, 'README.md')),
+    },
+    skillsLayout: {
+      agentsSkills: existsSync(join(root, '.agents', 'skills')),
+    },
+  };
+})();
+
 const result = {
   homeRepo: root,
   homeRepoExists: existsSync(root),
@@ -165,7 +305,7 @@ const result = {
     path: currentPath,
     name: currentName,
     remote: currentRemote,
-    isHomeRepo: Boolean(currentPath && samePath(currentPath, root)),
+    isHomeRepo: currentIsHomeRepo,
     error: currentIsGit ? null : '当前目录不在 git 仓库内',
   },
   manifest: {
@@ -212,6 +352,7 @@ const result = {
     missingRead: localEntries.filter((e) => !e.read).map((e) => e.name),
     missingWrite: localEntries.filter((e) => !e.write).map((e) => e.name),
   },
+  selfCheck,
 };
 
 console.log(JSON.stringify(result, null, 2));

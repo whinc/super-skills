@@ -41,9 +41,9 @@ Input looks like `/home-repo [command] [description]`. Without a subcommand it m
 | `branches` | List each repository's local branches with description, state, and recommendation. |
 | `skills` | List the skills under each repository's `.agents/skills`. |
 | `each` | Run your action in every repository through one subagent per repository, then report each result. |
-| `init` | Initialize the repository in the current session as a home-repo friendly repository: register it, add its local path and entry doc, and check config. |
+| `init` | Initialize the repository in the current session as a home-repo friendly repository: register it, add its local path and entry doc, and check config; inside home-repo itself, verify the manifest and config sync read-only. |
 
-`branches` and `skills` are read-only: they never delete branches or change git state. The only write is registering a new repository after your confirmation. `each` runs your action inside each repository, so whether it writes is up to the action; irreversible steps such as pushes and releases only get a command, pending your confirmation. `init` shows a plan first and writes only after your confirmation: the current repository's entry doc plus the home-repo repository list and local-path file. It does not commit or push; index rebuilds and permission sync only get commands.
+`branches` and `skills` are read-only: they never delete branches or change git state. The only write is registering a new repository after your confirmation. `each` runs your action inside each repository, so whether it writes is up to the action; irreversible steps such as pushes and releases only get a command, pending your confirmation. `init` shows a plan first and writes only after your confirmation: the current repository's entry doc plus the home-repo repository list and local-path file. It does not commit or push; index rebuilds and permission sync only get commands. Inside home-repo itself it only verifies the manifest, local paths, and permission config for sync, without changing files.
 
 ## Install
 
