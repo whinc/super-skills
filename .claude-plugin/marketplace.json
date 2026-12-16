@@ -24,8 +24,8 @@
     {
       "name": "home-repo",
       "source": "./plugins/home-repo",
-      "description": "外部仓库的统一入口：branches 巡检本地分支与处置建议，skills 列出各仓技能，each 在每个仓库里执行同一动作。",
-      "version": "1.2.0",
+      "description": "外部仓库的统一入口：branches 巡检本地分支与处置建议，skills 列出各仓技能，each 在每个仓库里执行同一动作，init 把当前仓库初始化成 home-repo 友好的仓库。",
+      "version": "1.3.0",
       "category": "development"
     }
   ]
