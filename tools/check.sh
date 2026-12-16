@@ -15,6 +15,7 @@ node tools/check-install.mjs || fail=1
 node tools/test-list.mjs || fail=1
 node tools/test-repos.mjs || fail=1
 node tools/test-skills.mjs || fail=1
+node tools/test-check.mjs || fail=1
 
 if command -v claude >/dev/null 2>&1; then
   if ! claude plugin validate . >/tmp/super-skills-validate.log 2>&1; then
