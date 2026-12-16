@@ -38,7 +38,7 @@ Input looks like `/home-repo [command] [description]`. Without a subcommand it m
 
 | Subcommand | What it does |
 | --- | --- |
-| `branches` | List each repository's local branches (including the default branch), uncommitted files, description, state, and recommendation. |
+| `branches` | List each repository's local branches (including the default branch) with containment, uncommitted files, description, state, and recommendation. |
 | `skills` | List the skills under each repository's `.agents/skills`. |
 | `each` | Run your action in every repository through one subagent per repository, then report each result. |
 | `init` | Initialize the repository in the current session as a home-repo friendly repository: register it, add its local path and entry doc, and check config; inside home-repo itself, verify the manifest and config sync read-only. |

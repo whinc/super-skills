@@ -103,12 +103,15 @@ try {
   check(branch('main').advice === '别删', '默认分支应为别删，实际 ' + branch('main').advice);
   check(branch('feat/empty').advice === '可删除', '空分支应为可删除，实际 ' + branch('feat/empty').advice);
   check(branch('feat/merged').advice === '可删除', '已合并分支应为可删除，实际 ' + branch('feat/merged').advice);
-  check(branch('feat/merged').status === '已合并', '已合并分支的状态列应为已合并，实际 ' + branch('feat/merged').status);
+  check(branch('feat/merged').status === '已被 main、feat/local、feat/stale 包含', '已合并分支的状态列应写明包含它的分支，实际 ' + branch('feat/merged').status);
+  check(branch('feat/merged').containedBy.join(',') === 'main,feat/local,feat/stale', 'containedBy 应按默认分支优先排序，实际 ' + branch('feat/merged').containedBy.join(','));
   check(branch('feat/a').advice === '观察', '已推送且 90 天内的分支应为观察，实际 ' + branch('feat/a').advice);
-  check(branch('feat/a').status === '', '已推送未落后的分支状态列应为空，实际 ' + JSON.stringify(branch('feat/a').status));
+  check(branch('feat/a').status === '未被任何分支包含', '未被包含的分支状态列应写明，实际 ' + JSON.stringify(branch('feat/a').status));
   check(branch('feat/local').advice === '别删（会丢改动）', '未推送分支应为别删，实际 ' + branch('feat/local').advice);
-  check(branch('feat/local').status === '未推送', '未推送分支的状态列应为未推送，实际 ' + branch('feat/local').status);
+  check(branch('feat/local').status === '未推送 · 未被任何分支包含', '未推送分支的状态列应含未推送与包含关系，实际 ' + branch('feat/local').status);
+  check(!branch('main').status.includes('包含'), '默认分支状态列不应写包含关系，实际 ' + branch('main').status);
   check(branch('feat/stale').advice === '可删除', '200 天未提交的已推送分支应为可删除，实际 ' + branch('feat/stale').advice);
+  check(branch('feat/stale').status === '未被任何分支包含', '旧分支状态列应写明未被包含，实际 ' + branch('feat/stale').status);
 
   const subset = run('--repos', 'demo nopath');
   check(subset.repos.length === 2, '空格分隔应选中 2 个仓库，实际 ' + subset.repos.length);

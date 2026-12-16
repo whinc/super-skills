@@ -185,13 +185,23 @@ const worktreeMap = (dir) => {
 // 状态列与建议都由脚本判定：规则固定，交给 agent 复述只会漂移。
 const DAY = 86400000;
 
+// 其他本地分支里，哪些已经包含了该分支（默认分支排最前，其余按名字）。
+const containedByOf = (dir, name, def) => {
+  const r = git(dir, ['for-each-ref', '--format=%(refname:short)', '--contains', 'refs/heads/' + name, 'refs/heads']);
+  if (!r.ok) return [];
+  return r.out.split('\n')
+    .map((s) => s.trim())
+    .filter((n) => n && n !== name)
+    .sort((a, b) => (a === def ? -1 : b === def ? 1 : a.localeCompare(b)));
+};
+
 const statusOf = (b, def, repoPath) => {
   const facts = [];
   if (b.ahead > 0) facts.push('未推送 +' + b.ahead);
   else if (!b.upstream && b.uniqueCommits > 0) facts.push('未推送');
   if (b.upstreamGone) facts.push('upstream 已删除');
   if (b.pr) facts.push('PR #' + b.pr.number + ' ' + b.pr.state);
-  if (b.merged && b.name !== def) facts.push('已合并');
+  if (b.name !== def) facts.push(b.containedBy.length ? '已被 ' + b.containedBy.join('、') + ' 包含' : '未被任何分支包含');
   if (b.worktree && !samePath(b.worktree, repoPath)) facts.push('worktree: ' + b.worktree);
   if (b.behind > 0) facts.push('落后 ' + b.behind);
   if (b.current) facts.push('当前分支');
@@ -258,6 +268,7 @@ const collect = (repo) => {
     const counted = mb ? git(dir, ['rev-list', '--count', mb + '..' + name]) : null;
     const unique = counted?.ok ? Number(counted.out) : null;
     const merged = def ? git(dir, ['merge-base', '--is-ancestor', name, def]).ok : false;
+    const containedBy = containedByOf(dir, name, def);
     const commitList = mb ? git(dir, ['log', '--format=%s', '--no-merges', '-n', '20', mb + '..' + name]).out : '';
 
     const branch = {
@@ -268,6 +279,7 @@ const collect = (repo) => {
       behind,
       upstreamGone: gone,
       merged,
+      containedBy,
       uniqueCommits: unique,
       commits: commitList ? commitList.split('\n') : [],
       worktree: wt.map[name] ?? null,
