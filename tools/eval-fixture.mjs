@@ -57,14 +57,25 @@ commit(demo, 'docs: 补充安装说明', { GIT_AUTHOR_DATE: staleDate, GIT_COMMI
 git(demo, 'push', '-q', '-u', 'origin', 'feat/stale');
 git(demo, 'checkout', '-q', 'main');
 
+// 本地未提交文件：未暂存修改、重命名、暂存新增、未跟踪
+write(demo, 'a.txt', 'a changed\n');
+git(demo, 'mv', 'c.txt', 'c-renamed.txt');
+write(demo, 'staged.txt', 'staged\n');
+git(demo, 'add', 'staged.txt');
+write(demo, 'new.txt', 'new\n');
+
 write(home, 'repos.json', JSON.stringify([{ name: 'demo', description: '评测夹具', remote: null, readFirst: '', notes: '' }], null, 2) + '\n');
 write(home, 'repos.local.json', JSON.stringify({ paths: { demo } }, null, 2) + '\n');
 
-const preview = JSON.parse(
+const repo = JSON.parse(
   execFileSync('node', [join(dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'home-repo', 'skills', 'home-repo', 'scripts', 'list.mjs'), '--root', home, '--repos', 'demo'], { encoding: 'utf8' }),
-).repos[0].branches.filter((b) => b.name !== 'main').map((b) => '  ' + b.name + ' | ' + b.status + ' | ' + b.advice);
+).repos[0];
+const preview = repo.branches.map((b) => '  ' + b.name + ' | ' + b.status + ' | ' + b.advice);
+const dirty = repo.uncommitted.map((f) => '  ' + f.status + ' | ' + f.path + (f.from ? ' ← ' + f.from : ''));
 
 console.log('夹具就绪：HOME_REPO=' + home);
 console.log('用户请求示例：/home-repo branches demo（本机 home-repo 根目录是 ' + home + '，用 HOME_REPO 覆盖）');
-console.log('预期：');
+console.log('预期分支（含默认分支 main）：');
 console.log(preview.join('\n'));
+console.log('未提交文件：');
+console.log(dirty.join('\n'));

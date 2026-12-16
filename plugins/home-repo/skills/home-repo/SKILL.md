@@ -16,7 +16,7 @@ argument-hint: "[command] [description]"
 
 | 子命令 | 说明 | 文件 |
 | --- | --- | --- |
-| `branches` | 列出外部仓库的本地分支、分支描述、状态和处置建议 | [references/branches.md](references/branches.md)：每仓一张「分支 / 描述 / 状态 / 建议」表 |
+| `branches` | 列出外部仓库的本地分支、分支描述、状态、处置建议和未提交文件 | [references/branches.md](references/branches.md)：每仓一张「分支 / 描述 / 状态 / 建议」表，并列出未提交文件 |
 | `skills` | 列出外部仓库 `.agents/skills` 下的技能名称与描述 | [references/skills.md](references/skills.md)：脚本直接出 Markdown，原样贴回 |
 | `each` | 对每个外部仓库派一个子代理执行同一动作，再汇总结果 | [references/each.md](references/each.md)：每仓一行「仓库 / 结果 / 说明」 |
 | `init` | 把当前仓库初始化成 home-repo 友好的仓库：登记、补入口文档、检查配置；在 home-repo 自身则只读核验清单与配置同步 | [references/init.md](references/init.md)：五行「步骤 / 结果 / 说明」，写前计划、写后复核；home-repo 自身走核验模式 |

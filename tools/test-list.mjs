@@ -20,7 +20,8 @@ const commit = (dir, msg, allowEmpty = false) =>
 const staleDate = new Date(Date.now() - 200 * 864e5).toISOString();
 
 const failures = [];
-const check = (cond, msg) => { if (!cond) failures.push(msg); };
+let checks = 0;
+const check = (cond, msg) => { checks++; if (!cond) failures.push(msg); };
 
 try {
   mkdirSync(demo, { recursive: true });
@@ -90,6 +91,7 @@ try {
   const branch = (name) => repo.branches.find((b) => b.name === name);
 
   check(repo.defaultBranch === 'main', '默认分支应为 main，实际 ' + repo.defaultBranch);
+  check(Boolean(branch('main')), 'branches 应包含默认分支 main');
   check(branch('feat/a').uniqueCommits === 2, 'feat/a 独有提交应为 2，实际 ' + branch('feat/a').uniqueCommits);
   check(branch('feat/a').commits.length === 2, 'feat/a 提交素材应为 2 条，实际 ' + branch('feat/a').commits.length);
   check(branch('feat/a').merged === false, 'feat/a 不应标记为已合并');
@@ -128,6 +130,20 @@ try {
   writeFileSync(join(home, 'repos.local.json'), JSON.stringify({ paths: { demo: link } }));
   const mainStatus = run('--repos', 'demo').repos[0].branches.find((b) => b.name === 'main').status;
   check(!mainStatus.includes('worktree'), '软链路径下的主 worktree 不应进状态列，实际 ' + mainStatus);
+
+  // 未提交文件：按 git status 两位标识采集
+  writeFileSync(join(demo, 'd.txt'), 'd changed\n');
+  git(demo, 'mv', 'a.txt', 'renamed.txt');
+  writeFileSync(join(demo, 'staged.txt'), 's\n');
+  git(demo, 'add', 'staged.txt');
+  writeFileSync(join(demo, 'new.txt'), 'n\n');
+  const dirty = run('--repos', 'demo').repos[0].uncommitted;
+  const entry = (p) => dirty.find((f) => f.path === p);
+  check(dirty.length === 4, '未提交文件应为 4 项，实际 ' + dirty.length + ' ' + JSON.stringify(dirty));
+  check(entry('d.txt')?.status === ' M', '未暂存修改的标识应为 " M"，实际 ' + JSON.stringify(entry('d.txt')));
+  check(entry('renamed.txt')?.status === 'R ' && entry('renamed.txt')?.from === 'a.txt', '重命名应带 R  标识与 from，实际 ' + JSON.stringify(entry('renamed.txt')));
+  check(entry('staged.txt')?.status === 'A ', '暂存新增的标识应为 "A "，实际 ' + JSON.stringify(entry('staged.txt')));
+  check(entry('new.txt')?.status === '??', '未跟踪文件的标识应为 ??，实际 ' + JSON.stringify(entry('new.txt')));
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
@@ -137,4 +153,4 @@ if (failures.length) {
   for (const f of failures) console.error('  ' + f);
   process.exit(1);
 }
-console.log('list.mjs 测试通过：18 项断言');
+console.log('list.mjs 测试通过：' + checks + ' 项断言');

@@ -34,9 +34,9 @@ node <本 skill 目录>/scripts/list.mjs
 node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 ```
 
-脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`prLookup`、`branches[]`）。每个分支带 `lastCommit`、`upstream`、`ahead`、`behind`、`upstreamGone`、`merged`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`，以及拼好的 `status` 和 `advice`。
+脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`uncommitted[]`、`prLookup`、`branches[]`）。每个分支带 `lastCommit`、`upstream`、`ahead`、`behind`、`upstreamGone`、`merged`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`，以及拼好的 `status` 和 `advice`。`uncommitted` 是本地未提交文件，每项带两位 git porcelain `status` 与 `path`，重命名或复制另带 `from`。
 
-默认分支不进表。默认分支与 origin 不一致时的提示见第 7 步。
+默认分支也在 `branches` 里，照常进表；默认分支与 origin 不一致时的提示见第 7 步。
 
 ## 4 写分支描述
 
@@ -47,6 +47,7 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 上游分支不能当基线。`origin/<同名分支>` 和分支的 merge-base 就是分支自己，算出来的永远是空。
 
 - 一句，40 字以内。
+- 默认分支写 `默认分支`，不按下面的 `uniqueCommits` 规则概括。
 - 说改了什么，不说为什么。`新增登录失败重试` 而不是 `优化登录体验`。
 - 多块改动用分号接两截：`登录加失败重试；修掉 token 过期不刷新的问题`。
 - 提交是 `wip`、`fix`、`update` 这类没有信息量的词，就据实写「提交信息无描述」，不要编。
@@ -73,14 +74,21 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 
 ## 7 排版
 
-每个仓库一张表，按 `repos.json` 的顺序。仓库名做二级标题，表格四列：
+每个仓库一张分支表，按 `repos.json` 的顺序。仓库名做二级标题，表格四列，默认分支也在表里：
 
 | 分支 | 描述 | 状态 | 建议 |
 | --- | --- | --- | --- |
 
 状态列照抄 `status` 字段，它是脚本拼好的 ` · ` 序列（`未推送 +2`、`PR #34 opened`、`已合并`、`worktree: ~/w/openx-fix`、`落后 3`、`当前分支`），不要增删事实。建议列照抄 `advice`。没有事实就留空，不要填「正常」。
 
-只有默认分支的仓库不画空表，写一句「只有 main，无其他本地分支」。
+分支表下空一行列本地未提交文件：`uncommitted` 为空写 `工作区干净`；有文件时写 `未提交文件：`，下一行起一张两列表：
+
+| 标识 | 文件 |
+| --- | --- |
+| ` M` | `a.txt` |
+| `??` | `new.txt` |
+
+标识列照抄 `status`，用行内代码包住以保留空格；文件列用行内代码写 `path`，带 `from` 时写 `from → path`。
 
 仓库的 `error` 非空时不画表，标题下写一行原因：`未在 repos.local.json 配置路径`、`路径不存在`、`不是 git 仓库`。前两种补一句怎么修。
 
@@ -95,4 +103,4 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 - 写真实符号：分支名、编号、路径都保持原样，不改写、不翻译。
 - 不用形容词：不写「重要的分支」「较旧」，写 `90 天未提交`。
 
-完成判据：每个仓库按 `repos.json` 顺序只出现一次，要么一张表、要么一句说明；表内四列齐全，状态与建议照抄脚本字段；默认分支不进表；缺检测项在表末点名，没有就不写这一行。
+完成判据：每个仓库按 `repos.json` 顺序只出现一次，要么一张表、要么一句说明；表内四列齐全，状态与建议照抄脚本字段；默认分支在表里，描述写 `默认分支`；表下按 `uncommitted` 列出未提交文件或写 `工作区干净`；缺检测项在表末点名，没有就不写这一行。

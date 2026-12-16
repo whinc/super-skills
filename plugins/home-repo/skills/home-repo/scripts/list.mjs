@@ -34,6 +34,13 @@ const run = (cmd, args) => {
 };
 
 const git = (dir, args) => run('git', ['-C', dir, ...args]);
+const gitRaw = (dir, args) => {
+  try {
+    return { ok: true, out: execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
+  } catch {
+    return { ok: false, out: '' };
+  }
+};
 
 const manifest = readJson(join(root, 'repos.json'));
 if (!Array.isArray(manifest)) {
@@ -141,6 +148,25 @@ const samePath = (a, b) => {
   return real(a) === real(b);
 };
 
+// git status 的两位 XY 标识原样保留（含空格），-z 避免路径被转义。
+const uncommittedOf = (dir) => {
+  const r = gitRaw(dir, ['status', '--porcelain=v1', '-z']);
+  if (!r.ok) return [];
+  const parts = r.out.split('\0');
+  const files = [];
+  for (let i = 0; i < parts.length; i++) {
+    if (!parts[i]) continue;
+    const status = parts[i].slice(0, 2);
+    const file = { status, path: parts[i].slice(3) };
+    if (status[0] === 'R' || status[0] === 'C') {
+      const from = parts[++i];
+      if (from) file.from = from;
+    }
+    files.push(file);
+  }
+  return files;
+};
+
 const worktreeMap = (dir) => {
   const r = git(dir, ['worktree', 'list', '--porcelain']);
   const map = {};
@@ -193,7 +219,7 @@ const withPrereq = (advice, b, repoPath) => {
 
 const collect = (repo) => {
   const dir = dirOf(repo);
-  const out = { name: repo.name, path: dir, provider: null, defaultBranch: null, currentBranch: null, worktrees: [], prLookup: null, branches: [], error: null };
+  const out = { name: repo.name, path: dir, provider: null, defaultBranch: null, currentBranch: null, worktrees: [], uncommitted: [], prLookup: null, branches: [], error: null };
   if (!dir) return { ...out, error: '未在 repos.local.json 配置路径' };
   if (!existsSync(dir)) return { ...out, error: '路径不存在' };
   const inside = git(dir, ['rev-parse', '--is-inside-work-tree']);
@@ -211,6 +237,7 @@ const collect = (repo) => {
   out.currentBranch = git(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out || null;
   const wt = worktreeMap(dir);
   out.worktrees = wt.paths;
+  out.uncommitted = uncommittedOf(dir);
 
   const prs = remoteInfo ? loadPrs(out.provider, remoteInfo.slug) : { status: 'no-provider', detail: '没有 origin 远端', map: {} };
   out.prLookup = { status: prs.status, detail: prs.detail };
