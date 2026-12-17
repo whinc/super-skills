@@ -34,7 +34,7 @@ node <本 skill 目录>/scripts/list.mjs
 node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 ```
 
-脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`uncommitted[]`、`prLookup`、`branches[]`）。每个分支带 `lastCommit`、`upstream`、`ahead`、`behind`、`upstreamGone`、`merged`、`containedBy`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`，以及拼好的 `status` 和 `advice`。`containedBy` 是包含该分支的其他本地分支名（默认分支排最前，其余按名字），为空表示没有其他分支包含它。`uncommitted` 是本地未提交文件，每项带两位 git porcelain `status` 与 `path`，重命名或复制另带 `from`。
+脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`uncommitted[]`、`prLookup`、`branches[]`）。每个分支带 `name`、`displayName`（`name` 的 Markdown 转义文本）、`lastCommit`、`upstream`、`ahead`、`behind`、`upstreamGone`、`merged`、`containedBy`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`，以及拼好的 `status` 和 `advice`。`containedBy` 是包含该分支的其他本地分支名（默认分支排最前，其余按名字；原始分支名不做转义），为空表示没有其他分支包含它。`status` 里的包含列表已对分支名做 Markdown 转义。`uncommitted` 是本地未提交文件，每项带两位 git porcelain `status` 与 `path`，重命名或复制另带 `from`。
 
 默认分支也在 `branches` 里，照常进表；默认分支与 origin 不一致时的提示见第 7 步。
 
@@ -55,7 +55,7 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 
 ## 5 处置建议
 
-`advice` 字段由脚本判定，直接照抄，不要自己重算或改写措辞。判定顺序是默认分支 > 空分支 > 有未推送提交 > 有 opened 的 MR/PR > 已合并 > 90 天未提交。`可删除` 的分支若挂着 worktree 或就是当前分支，脚本已在建议里带上 `（先移除 worktree）` / `（先切到别的分支）`。
+`advice` 字段由脚本判定，直接照抄，不要自己重算或改写措辞。判定顺序是默认分支 > 空分支 > 有未推送提交（未被其他分支包含时） > 有 opened 的 MR/PR > 已被其他分支包含 > 90 天未提交。`containedBy` 非空视同已合并，可删除；未推送但已被其他分支包含时，不按会丢改动拦。`可删除` 的分支若挂着 worktree 或就是当前分支，脚本已在建议里带上 `（先移除 worktree）` / `（先切到别的分支）`。
 
 `uniqueCommits` 为 `null` 表示算不出基线，脚本按 90 天规则处理，不要当 0 解释给用户。
 
@@ -79,7 +79,7 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 | 分支 | 描述 | 状态 | 建议 |
 | --- | --- | --- | --- |
 
-状态列照抄 `status` 字段，它是脚本拼好的 ` · ` 序列（`未推送 +2`、`PR #34 opened`、`已被 main 包含`、`未被任何分支包含`、`worktree: ~/w/openx-fix`、`落后 3`、`当前分支`），不要增删事实。非默认分支的状态列一定带包含关系：`已被 X 包含` 或 `未被任何分支包含`；默认分支不写包含关系。建议列照抄 `advice`。没有事实就留空，不要填「正常」。
+分支列照抄 `displayName`，不要用原始 `name`。状态列照抄 `status` 字段，它是脚本拼好的 ` · ` 序列（`未推送 +2`、`PR #34 opened`、`已被 main 包含`、`未被任何分支包含`、`worktree: ~/w/openx-fix`、`落后 3`、`当前分支`），不要增删事实；其中的包含列表已把分支名里的 Markdown 特殊字符转义，照抄不要还原。非默认分支的状态列一定带包含关系：`已被 X 包含` 或 `未被任何分支包含`；默认分支不写包含关系。建议列照抄 `advice`。没有事实就留空，不要填「正常」。
 
 分支表下空一行列本地未提交文件：`uncommitted` 为空写 `工作区干净`；有文件时写 `未提交文件：`，下一行起一张两列表：
 
@@ -103,4 +103,4 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 - 写真实符号：分支名、编号、路径都保持原样，不改写、不翻译。
 - 不用形容词：不写「重要的分支」「较旧」，写 `90 天未提交`。
 
-完成判据：每个仓库按 `repos.json` 顺序只出现一次，要么一张表、要么一句说明；表内四列齐全，状态与建议照抄脚本字段；默认分支在表里，描述写 `默认分支`；非默认分支状态列带包含关系（`已被 X 包含` 或 `未被任何分支包含`），默认分支不写包含关系；表下按 `uncommitted` 列出未提交文件或写 `工作区干净`；缺检测项在表末点名，没有就不写这一行。
+完成判据：每个仓库按 `repos.json` 顺序只出现一次，要么一张表、要么一句说明；表内四列齐全，分支列照抄 `displayName`，状态与建议照抄脚本字段；默认分支在表里，描述写 `默认分支`；非默认分支状态列带包含关系（`已被 X 包含` 或 `未被任何分支包含`），默认分支不写包含关系；表下按 `uncommitted` 列出未提交文件或写 `工作区干净`；缺检测项在表末点名，没有就不写这一行。

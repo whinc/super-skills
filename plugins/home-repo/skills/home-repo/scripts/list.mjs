@@ -185,6 +185,9 @@ const worktreeMap = (dir) => {
 // 状态列与建议都由脚本判定：规则固定，交给 agent 复述只会漂移。
 const DAY = 86400000;
 
+// 状态列会原样进 Markdown 表格单元格，分支名里的这些字符要转义。
+const escapeMarkdown = (s) => String(s).replace(/[\\`*_{}\[\]<>|~&]/g, (m) => '\\' + m);
+
 // 其他本地分支里，哪些已经包含了该分支（默认分支排最前，其余按名字）。
 const containedByOf = (dir, name, def) => {
   const r = git(dir, ['for-each-ref', '--format=%(refname:short)', '--contains', 'refs/heads/' + name, 'refs/heads']);
@@ -201,20 +204,20 @@ const statusOf = (b, def, repoPath) => {
   else if (!b.upstream && b.uniqueCommits > 0) facts.push('未推送');
   if (b.upstreamGone) facts.push('upstream 已删除');
   if (b.pr) facts.push('PR #' + b.pr.number + ' ' + b.pr.state);
-  if (b.name !== def) facts.push(b.containedBy.length ? '已被 ' + b.containedBy.join('、') + ' 包含' : '未被任何分支包含');
+  if (b.name !== def) facts.push(b.containedBy.length ? '已被 ' + b.containedBy.map(escapeMarkdown).join('、') + ' 包含' : '未被任何分支包含');
   if (b.worktree && !samePath(b.worktree, repoPath)) facts.push('worktree: ' + b.worktree);
   if (b.behind > 0) facts.push('落后 ' + b.behind);
   if (b.current) facts.push('当前分支');
   return facts.join(' · ');
 };
 
-// 顺序判定，命中即停：默认分支 > 空分支 > 未推送 > opened 的 PR > 已合并 > 90 天。
+// 顺序判定，命中即停：默认分支 > 空分支 > 未推送（未被其他分支包含时） > opened 的 PR > 已被其他分支包含 > 90 天。
 const adviceOf = (b, def) => {
   if (b.name === def) return '别删';
   if (b.uniqueCommits === 0) return '可删除';
-  if (b.ahead > 0 || !b.upstream || b.upstreamGone) return '别删（会丢改动）';
+  if ((b.ahead > 0 || !b.upstream || b.upstreamGone) && !b.containedBy.length) return '别删（会丢改动）';
   if (b.pr?.state === 'opened') return '别删（等合并 #' + b.pr.number + '）';
-  if (b.merged || b.pr?.state === 'merged') return '可删除';
+  if (b.containedBy.length > 0 || b.pr?.state === 'merged') return '可删除';
   const days = (Date.now() - Date.parse(b.lastCommit.date)) / DAY;
   return days > 90 ? '可删除' : '观察';
 };
@@ -273,6 +276,7 @@ const collect = (repo) => {
 
     const branch = {
       name,
+      displayName: escapeMarkdown(name),
       lastCommit: { date: date || null, subject: subject || null },
       upstream: upstream || null,
       ahead,

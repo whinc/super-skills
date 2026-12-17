@@ -113,6 +113,33 @@ try {
   check(branch('feat/stale').advice === '可删除', '200 天未提交的已推送分支应为可删除，实际 ' + branch('feat/stale').advice);
   check(branch('feat/stale').status === '未被任何分支包含', '旧分支状态列应写明未被包含，实际 ' + branch('feat/stale').status);
 
+  // 被其他特性分支包含（未并入默认分支）同样视为可删除
+  git(demo, 'checkout', '-q', '-b', 'feat/base', 'main');
+  writeFileSync(join(demo, 'g.txt'), 'g\n');
+  git(demo, 'add', '.');
+  commit(demo, 'feat: g');
+  git(demo, 'checkout', '-q', '-b', 'feat/extends', 'feat/base');
+  writeFileSync(join(demo, 'h.txt'), 'h\n');
+  git(demo, 'add', '.');
+  commit(demo, 'feat: h');
+  git(demo, 'push', '-q', '-u', 'origin', 'feat/base');
+  git(demo, 'checkout', '-q', '-b', 'feat/local-base', 'main');
+  writeFileSync(join(demo, 'i.txt'), 'i\n');
+  git(demo, 'add', '.');
+  commit(demo, 'feat: i');
+  git(demo, 'checkout', '-q', '-b', 'feat/local-extends', 'feat/local-base');
+  writeFileSync(join(demo, 'j.txt'), 'j\n');
+  git(demo, 'add', '.');
+  commit(demo, 'feat: j');
+  git(demo, 'checkout', '-q', 'main');
+  const containedRepo = run('--repos', 'demo').repos[0];
+  const base = containedRepo.branches.find((b) => b.name === 'feat/base');
+  check(base.containedBy.join(',') === 'feat/extends', '被特性分支包含应记入 containedBy，实际 ' + base.containedBy.join(','));
+  check(base.advice === '可删除', '被其他分支包含的分支应为可删除，实际 ' + base.advice);
+  check(base.status === '已被 feat/extends 包含', '状态列应写明包含它的特性分支，实际 ' + base.status);
+  const localBase = containedRepo.branches.find((b) => b.name === 'feat/local-base');
+  check(localBase.advice === '可删除', '未推送但被其他分支包含的分支应为可删除，实际 ' + localBase.advice);
+
   const subset = run('--repos', 'demo nopath');
   check(subset.repos.length === 2, '空格分隔应选中 2 个仓库，实际 ' + subset.repos.length);
   check(subset.repos.find((r) => r.name === 'nopath').error === '未在 repos.local.json 配置路径', '缺路径的仓库应报错');
@@ -147,6 +174,15 @@ try {
   check(entry('renamed.txt')?.status === 'R ' && entry('renamed.txt')?.from === 'a.txt', '重命名应带 R  标识与 from，实际 ' + JSON.stringify(entry('renamed.txt')));
   check(entry('staged.txt')?.status === 'A ', '暂存新增的标识应为 "A "，实际 ' + JSON.stringify(entry('staged.txt')));
   check(entry('new.txt')?.status === '??', '未跟踪文件的标识应为 ??，实际 ' + JSON.stringify(entry('new.txt')));
+
+  // 分支名里的 Markdown 特殊字符：分支列与状态列都转义，JSON 原始字段不转义
+  git(demo, 'branch', 'feat/p|pe`x_y');
+  const oddRepo = run('--repos', 'demo').repos[0];
+  const odd = oddRepo.branches.find((b) => b.name === 'feat/p|pe`x_y');
+  check(odd?.displayName === 'feat/p\\|pe\\`x\\_y', 'displayName 应转义 Markdown 特殊字符，实际 ' + JSON.stringify(odd?.displayName));
+  const mergedOdd = oddRepo.branches.find((b) => b.name === 'feat/merged');
+  check(mergedOdd.containedBy.includes('feat/p|pe`x_y'), 'containedBy 应保留未转义分支名');
+  check(mergedOdd.status.includes('feat/p\\|pe\\`x\\_y'), '状态列包含列表应转义特殊字符，实际 ' + mergedOdd.status);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

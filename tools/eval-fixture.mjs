@@ -57,6 +57,20 @@ commit(demo, 'docs: 补充安装说明', { GIT_AUTHOR_DATE: staleDate, GIT_COMMI
 git(demo, 'push', '-q', '-u', 'origin', 'feat/stale');
 git(demo, 'checkout', '-q', 'main');
 
+// 被其他特性分支包含但未并入 main
+git(demo, 'checkout', '-q', '-b', 'feat/base', 'main');
+write(demo, 'base.txt', 'base\n');
+git(demo, 'add', '.');
+commit(demo, 'feat: 新增基础功能');
+git(demo, 'checkout', '-q', '-b', 'feat/extends', 'feat/base');
+write(demo, 'extends.txt', 'extends\n');
+git(demo, 'add', '.');
+commit(demo, 'feat: 扩展基础功能');
+git(demo, 'checkout', '-q', 'main');
+
+// 异常字符分支名：Markdown 表里的分支列与包含列表要转义
+git(demo, 'branch', 'feat/p|pe`x_y');
+
 // 本地未提交文件：未暂存修改、重命名、暂存新增、未跟踪
 write(demo, 'a.txt', 'a changed\n');
 git(demo, 'mv', 'c.txt', 'c-renamed.txt');
@@ -70,7 +84,7 @@ write(home, 'repos.local.json', JSON.stringify({ paths: { demo } }, null, 2) + '
 const repo = JSON.parse(
   execFileSync('node', [join(dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'home-repo', 'skills', 'home-repo', 'scripts', 'list.mjs'), '--root', home, '--repos', 'demo'], { encoding: 'utf8' }),
 ).repos[0];
-const preview = repo.branches.map((b) => '  ' + b.name + ' | ' + b.status + ' | ' + b.advice);
+const preview = repo.branches.map((b) => '  ' + b.displayName + ' | ' + b.status + ' | ' + b.advice);
 const dirty = repo.uncommitted.map((f) => '  ' + f.status + ' | ' + f.path + (f.from ? ' ← ' + f.from : ''));
 
 console.log('夹具就绪：HOME_REPO=' + home);
