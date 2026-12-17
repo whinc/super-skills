@@ -2,18 +2,12 @@
 // 列出 home-repo 登记的仓库与本机路径，供 each 派子代理。
 // 只读。路径不可用的仓库带上 error，由 agent 跳过。
 import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { argOf, expandHome as expand, resolveHomeRepo } from './root.mjs';
 
 const argv = process.argv.slice(2);
-const flag = (name) => {
-  const i = argv.indexOf(name);
-  return i === -1 ? null : argv[i + 1] ?? null;
-};
-
-const expand = (p) => p.replace(/^~(?=$|\/)/, homedir());
-const root = expand(flag('--root') || process.env.HOME_REPO || join(homedir(), 'Projects/home-repo'));
-const only = flag('--repos');
+const root = resolveHomeRepo(argv).root;
+const only = argOf(argv, '--repos');
 
 const readJson = (file) => {
   try {

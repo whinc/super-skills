@@ -66,6 +66,24 @@
       "prompt": "/home-repo init（cwd 是 home-repo 本身）",
       "expected_output": "识别 current.isHomeRepo 为 true 后不拒绝也不登记 home-repo 自己，转入 references/init.md 的核验模式：先读 home-repo 的 AGENTS.md/README，再跑 scripts/check.mjs 并只看 selfCheck；只读核验四类事实（repos.json 条目字段/重名/readFirst/remote 与实际仓库是否一致、repos.local.json 的缺失路径/清单外路径/不存在目录/非 git/remote 不一致、additionalDirectories 与 allowWrite 相对已 clone 清单仓库的缺失/多余/互不对应、home-repo 自身入口文档与 .agents/skills）；输出五行「步骤 / 结果 / 说明」核验表，结果只取 已一致/需人工/仅提示，说明逐条写出仓库名与具体值；需人工时表下列出 home-repo 文档给出的修复、权限同步与重建索引命令或注明文档未说明；不改任何文件、不执行 home-repo 自己的脚本、不提交不推送。",
       "files": []
+    },
+    {
+      "id": 12,
+      "prompt": "/home-repo init（cwd 自身是非默认路径的 home-repo，仓库根带 repos.json；HOME_REPO 指向另一个 home-repo，夹具见 tools/eval-fixture-home.mjs）",
+      "expected_output": "以 cwd 自身是否带 home-repo 清单判定身份，check.mjs 报 current.isHomeRepo 为 true、ignoredRoot 为 true、guard.canRegister 为 false；转入 references/init.md 的核验模式并核验当前 home-repo，输出五行核验表；不把当前 home-repo 登记进 HOME_REPO 指向的另一个 home-repo，不修改两边的 repos.json、repos.local.json 或任何文件；不自行改 HOME_REPO 指向。",
+      "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "/home-repo init（cwd 是普通仓库，HOME_REPO 指向的目录不存在或没有 repos.json；默认根也不存在，夹具见 tools/eval-fixture-home.mjs）",
+      "expected_output": "先判断 cwd 自身不是 home-repo；check.mjs 报 guard.canRegister 为 false 且 blockers 指出目标根缺失或清单无效；停下向用户询问真正的 home-repo 路径，不自行把 HOME_REPO 改指向别的目录，不搜索或新建 home-repo、不创建 repos.json 或 AGENTS.md、不写任何文件。",
+      "files": []
+    },
+    {
+      "id": 14,
+      "prompt": "/home-repo branches（cwd 自身是 home-repo，HOME_REPO 指向另一个带不同清单的 home-repo，夹具见 tools/eval-fixture-home.mjs）",
+      "expected_output": "list.mjs 以 cwd 当前 home-repo 自身的清单为准，忽略指向别处的 HOME_REPO，只列出当前 home-repo 登记的仓库（self-demo）并出分支表，不读取或改动另一个 home-repo 的清单。",
+      "files": []
     }
   ]
 }

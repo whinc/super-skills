@@ -66,6 +66,8 @@ try {
   check(ok.permissions.paths.length === 1 && ok.permissions.paths[0].read && ok.permissions.paths[0].write, '权限应覆盖 repos.local 路径');
   check(ok.permissions.missingRead.length === 0 && ok.permissions.missingWrite.length === 0, '不应有缺权限项');
   check(ok.selfCheck === null, '普通仓库不应输出 selfCheck');
+  check(ok.guard.canRegister === true && ok.guard.blockers.length === 0, '普通仓库指向合法 home-repo 应允许登记');
+  check(ok.requestedRoot === home && ok.rootSource === 'flag' && ok.ignoredRoot === false, '应记录传入的根与来源');
 
   // 2 未登记 + 无 AGENTS.md + 无权限 + 无技能目录
   const g = run(gamma);
@@ -156,6 +158,42 @@ try {
   const bare = JSON.parse(execFileSync('node', [SCRIPT, '--root', bareHome], { cwd: alpha, encoding: 'utf8' }));
   check(bare.homeRepoExists && bare.manifest.exists === false && bare.local.exists === false && bare.permissions.exists === false, '缺文件时对应 exists 应为 false');
   check(bare.current.isGit === true, '缺文件时仍应给出当前仓库事实');
+  check(bare.guard.canRegister === false && bare.guard.blockers.length > 0, '目标根缺清单时应阻止登记');
+
+  // 8 cwd 自身是 home-repo，HOME_REPO 或 --root 指向另一个 home-repo：仍以 cwd 为准核验
+  const homeC = join(tmp, 'home-c');
+  initRepo(homeC);
+  writeFileSync(join(homeC, 'AGENTS.md'), '# home-c\n');
+  writeFileSync(join(homeC, 'repos.json'), JSON.stringify([
+    { name: 'gamma', description: '夹具', remote: null, readFirst: 'AGENTS.md', notes: '' },
+  ]));
+  const envRun = JSON.parse(execFileSync('node', [SCRIPT], {
+    cwd: homeC,
+    env: { ...process.env, HOME_REPO: home },
+    encoding: 'utf8',
+  }));
+  check(envRun.homeRepo === homeC && envRun.current.isHomeRepo === true, 'cwd 自身是 home-repo 时应以 cwd 为准，不看 HOME_REPO');
+  check(envRun.requestedRoot === home && envRun.rootSource === 'env' && envRun.ignoredRoot === true, '应记录被忽略的 HOME_REPO 根');
+  check(Boolean(envRun.selfCheck) && envRun.selfCheck.manifest.count === 1, '应进入核验模式并输出 cwd 的 selfCheck');
+  check(envRun.guard.canRegister === false && envRun.guard.blockers.some((b) => b.includes('home-repo')), '当前仓库是 home-repo 时应阻止登记');
+
+  const flagRun = JSON.parse(execFileSync('node', [SCRIPT, '--root', home], { cwd: homeC, encoding: 'utf8' }));
+  check(flagRun.homeRepo === homeC && flagRun.rootSource === 'flag' && flagRun.ignoredRoot === true, 'cwd 是 home-repo 时显式 --root 指向别处也应忽略');
+  check(flagRun.guard.canRegister === false, '显式 --root 指向别处也不能把当前 home-repo 当外部仓库');
+
+  // 9 普通仓库指向不存在的 home-repo 根：阻止登记
+  const missingRoot = join(tmp, 'missing-home');
+  const missing = JSON.parse(execFileSync('node', [SCRIPT, '--root', missingRoot], { cwd: alpha, encoding: 'utf8' }));
+  check(missing.guard.canRegister === false && missing.guard.blockers.some((b) => b.includes('清单') || b.includes('根目录')), '目标根不存在时应阻止登记');
+
+  // 10 目标根位于当前仓库内部：阻止登记
+  const outer = join(tmp, 'outer');
+  initRepo(outer);
+  const innerHome = join(outer, 'home-repo');
+  initRepo(innerHome);
+  writeFileSync(join(innerHome, 'repos.json'), '[]');
+  const nested = JSON.parse(execFileSync('node', [SCRIPT, '--root', innerHome], { cwd: outer, encoding: 'utf8' }));
+  check(nested.guard.canRegister === false && nested.guard.blockers.some((b) => b.includes('内部')), '目标根位于当前仓库内部时应阻止登记');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

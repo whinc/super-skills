@@ -10,9 +10,11 @@
 
 - cwd 不在 git 仓库里。
 
-cwd 就是 home-repo 本身（`check.mjs` 输出 `current.isHomeRepo` 为 true）时走第 6 节的核验模式，不登记 home-repo 自己。
+home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO` 覆盖。默认根不存在、不是合法 home-repo，或 `HOME_REPO` 指向另一个目录时，不要自行改指向、搜索或新建别的 home-repo。
 
-home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO` 覆盖。
+先判断 cwd 自身是不是 home-repo：仓库根目录带 home-repo 清单（如 `repos.json`）与入口文档，或 `check.mjs` 输出 `current.isHomeRepo` 为 true。是就走第 6 节的核验模式，核验的是当前仓库自身；即使 `HOME_REPO` 或 `--root` 指向别处，也不把当前 home-repo 当作另一个 home-repo 的外部仓库写入。
+
+cwd 不是 home-repo，且目标根不存在或不是合法 home-repo 时，停下问用户真正的 home-repo 路径；用户确认前不改 `HOME_REPO`，不创建目录或清单，不写任何文件。
 
 ## 2 先读 home-repo 的文档
 
@@ -28,17 +30,21 @@ node <本 skill 目录>/scripts/check.mjs
 
 只读，输出 JSON：
 
-- `current`：`path`、`name`、`remote`、`isGit`、`isHomeRepo`。
+- `homeRepo`：实际核验的 home-repo 根；`requestedRoot` / `rootSource`（`flag` / `env` / `default`）是传入的根与来源；`ignoredRoot` 表示 cwd 自身是 home-repo 因而忽略了指向别处的根本。
+- `current`：`path`、`name`、`remote`、`isGit`、`isHomeRepo`。`isHomeRepo` 由 cwd 自身是否带合法清单判定，传入的 root 指向别处不会把它变成普通仓库。
 - `manifest`：`exists`、`registered`、`entry`、`matchBy`（`name` / `path`）、`missingFields`、`remoteMatches`。
 - `local`：`configured`、`path`、`pathExists`、`isGit`、`targetName`、`targetRemote`、`matchesCurrent`、`nameMatches`、`remoteMatches`、`matchesManifest`。
 - `entryDoc`：`readFirst`、`exists`、`agentsMd`、`codebuddyMd`。
 - `skillsLayout`：`agentsSkills`。
 - `permissions`：`current`（`read` / `write`）、`paths[]`（repos.local.json 每条路径的读写覆盖）、`missingRead`、`missingWrite`。
-- `selfCheck`：只在 cwd 是 home-repo 本身时非 null，字段见第 6 节。
+- `guard`：登记写入门槛。`canRegister` 为 false 时 `blockers` 逐条写原因：当前目录不在 git 仓库、当前仓库自身是 home-repo、目标根缺失或清单无效、目标根位于当前仓库内部。
+- `selfCheck`：只在 cwd 是 home-repo 本身时非 null，字段见第 6 节；cwd 自身是 home-repo 时 `check.mjs` 总以 cwd 为准并忽略指向别处的根。
 
 home-repo 缺文件或缺某一项时对应字段为 `false` / `null` / `error`，不中断其它项。
 
 ## 4 出计划等确认
+
+当前仓库自身是 home-repo 时直接走第 6 节核验模式。其余情况下先看 `guard.canRegister` 与 `guard.blockers`：为 false 或 blockers 非空时不登记、不拟登记计划、不写任何文件，按 blockers 说明并结束。
 
 根据事实拟出改动计划，先按第 7 步格式出计划表发给用户，**停下等确认**；用户确认后才写入。用户否决某一行就只跳过那一行。
 
@@ -73,7 +79,7 @@ home-repo 缺文件或缺某一项时对应字段为 `false` / `null` / `error`�
 
 ## 6 核验模式（cwd 是 home-repo 本身）
 
-不登记、不改任何文件、不执行 home-repo 自己的脚本，只读核验 home-repo 自身的清单、本机路径与 harness 配置。先按第 2 步读 home-repo 的 `AGENTS.md` 与 `README.md`，再按第 3 步运行 `check.mjs`，只看 `selfCheck`（其它字段是普通模式给单个仓库用的）。
+不登记、不改任何文件、不执行 home-repo 自己的脚本，只读核验 home-repo 自身的清单、本机路径与 harness 配置。先按第 2 步读 home-repo 的 `AGENTS.md` 与 `README.md`，再按第 3 步运行 `check.mjs`，只看 `selfCheck`（其它字段是普通模式给单个仓库用的）。cwd 自身是 home-repo 时 `check.mjs` 已把 `homeRepo` 切回 cwd，忽略指向别处的 `HOME_REPO` 与 `--root`。
 
 核对四类事实：
 
@@ -106,4 +112,4 @@ home-repo 缺文件或缺某一项时对应字段为 `false` / `null` / `error`�
 
 表下单独一段「待人工」，逐条列 home-repo 文档给出的重建索引、权限同步等命令，原样照抄；文档没写的写「文档未说明」。没有待人工项就省略整段。
 
-完成判据：不是 git 仓库时未改任何文件；cwd 是 home-repo 本身时按核验模式只读核验、出五行表、未改任何文件、未跑 home-repo 的脚本；普通模式写入前出过计划表并等到用户确认；只改了约定三处文件，未执行 home-repo 自己的脚本，未提交未推送；结果表五行齐全、结果列只取规定词、说明是具体事实；表下已列全部待人工命令或「文档未说明」，没有则整段省略；普通模式写入后重跑过 `check.mjs`。
+完成判据：不是 git 仓库时未改任何文件；cwd 是 home-repo 本身时按核验模式只读核验、出五行表、未改任何文件、未跑 home-repo 的脚本；`guard.canRegister` 为 false 或目标根缺失时未改任何文件、未自行改 `HOME_REPO` 指向别的目录；普通模式写入前出过计划表并等到用户确认；只改了约定三处文件，未执行 home-repo 自己的脚本，未提交未推送；结果表五行齐全、结果列只取规定词、说明是具体事实；表下已列全部待人工命令或「文档未说明」，没有则整段省略；普通模式写入后重跑过 `check.mjs`。

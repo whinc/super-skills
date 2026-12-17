@@ -2,18 +2,12 @@
 // 采集 home-repo 登记仓库 .agents/skills 下的技能，输出 JSON 给 agent 排版。
 // 只读。只认 .agents/skills；skills/、.claude/skills、.codebuddy/skills 不扫。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { argOf, expandHome as expand, resolveHomeRepo } from './root.mjs';
 
 const argv = process.argv.slice(2);
-const flag = (name) => {
-  const i = argv.indexOf(name);
-  return i === -1 ? null : argv[i + 1] ?? null;
-};
-
-const expand = (p) => p.replace(/^~(?=$|\/)/, homedir());
-const root = expand(flag('--root') || process.env.HOME_REPO || join(homedir(), 'Projects/home-repo'));
-const only = flag('--repos');
+const root = resolveHomeRepo(argv).root;
+const only = argOf(argv, '--repos');
 
 const readJson = (file) => {
   try {

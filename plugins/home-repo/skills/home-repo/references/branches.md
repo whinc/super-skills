@@ -6,7 +6,7 @@
 
 ## 1 定位仓库
 
-home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO` 覆盖。
+home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO` 覆盖。当前仓库自身带合法清单（`repos.json`）时脚本以当前仓库为准，忽略指向别处的 `HOME_REPO`；显式 `--root` 仍可指向别的根。默认根或 `HOME_REPO` 缺失、清单不合法时不要自行改指向，停下问用户。
 
 仓库清单来自 `repos.json`，本机路径来自 `repos.local.json`（gitignored）。参数规则：
 
@@ -65,7 +65,7 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 
 1. 请用户给出本地路径，或给远端地址让你 clone。
 2. 用这个仓库单独跑一次采集和出表，格式同其他仓库。
-3. 出表后问一句是否纳入外部仓库管理。用户说要，才做下面三件事，做完不提交：
+3. 出表后问一句是否纳入外部仓库管理。用户说要，且 home-repo 根有合法清单、待登记仓库自身不是 home-repo（自身带 `repos.json` 清单时说明原因并结束，不把它登记进另一个 home-repo），才做下面三件事，做完不提交：
    - 在 `repos.json` 追加条目，`name`、`description`、`remote`、`readFirst`、`notes` 填全。
    - 在 `repos.local.json` 的 `paths` 里加绝对路径。
    - 在 home-repo 根目录跑 `node scripts/build.mjs`，确认打印的仓库数比之前多 1。

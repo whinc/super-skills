@@ -86,6 +86,17 @@ try {
   check(mdUnknown.includes('不在 `repos.json` 的仓库清单中'), '未登记仓库应报错');
   check(mdUnknown.includes('可用仓库：'), '未登记仓库应列出可用仓库名');
   check(runMd('--json', '--repos', 'demo').trimStart().startsWith('{'), '--json 应输出 JSON');
+
+  // cwd 自身是 home-repo，HOME_REPO 指向另一个清单：以 cwd 为准
+  const otherHome = join(tmp, 'other-home');
+  mkdirSync(otherHome, { recursive: true });
+  writeFileSync(join(otherHome, 'repos.json'), '[]');
+  const fromCwd = JSON.parse(execFileSync('node', [SKILL, '--json'], {
+    cwd: home,
+    env: { ...process.env, HOME_REPO: otherHome },
+    encoding: 'utf8',
+  }));
+  check(fromCwd.homeRepo === home && fromCwd.repos.length === 3, 'cwd 自身是 home-repo 时应忽略指向别处的 HOME_REPO');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

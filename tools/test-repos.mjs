@@ -44,6 +44,17 @@ try {
   const subset = run('--repos', 'abs nopath');
   check(subset.repos.length === 2, '空格分隔应选中 2 个仓库，实际 ' + subset.repos.length);
   check(run('--repos', 'not-a-repo').unknownRepos.length === 1, '未登记仓库应被识别');
+
+  // cwd 自身是 home-repo，HOME_REPO 指向另一个清单：以 cwd 为准
+  const otherHome = join(tmp, 'other-home');
+  mkdirSync(otherHome, { recursive: true });
+  writeFileSync(join(otherHome, 'repos.json'), '[]');
+  const fromCwd = JSON.parse(execFileSync('node', [SCRIPT], {
+    cwd: home,
+    env: { ...process.env, HOME_REPO: otherHome },
+    encoding: 'utf8',
+  }));
+  check(fromCwd.homeRepo === home && fromCwd.repos.length === 4, 'cwd 自身是 home-repo 时应忽略指向别处的 HOME_REPO');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

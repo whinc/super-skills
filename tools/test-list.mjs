@@ -183,6 +183,17 @@ try {
   const mergedOdd = oddRepo.branches.find((b) => b.name === 'feat/merged');
   check(mergedOdd.containedBy.includes('feat/p|pe`x_y'), 'containedBy 应保留未转义分支名');
   check(mergedOdd.status.includes('feat/p\\|pe\\`x\\_y'), '状态列包含列表应转义特殊字符，实际 ' + mergedOdd.status);
+
+  // cwd 自身是 home-repo，HOME_REPO 指向另一个清单：以 cwd 为准
+  const otherHome = join(tmp, 'other-home');
+  mkdirSync(otherHome, { recursive: true });
+  writeFileSync(join(otherHome, 'repos.json'), '[]');
+  const fromCwd = JSON.parse(execFileSync('node', [SKILL], {
+    cwd: home,
+    env: { ...process.env, HOME_REPO: otherHome },
+    encoding: 'utf8',
+  }));
+  check(fromCwd.homeRepo === home && fromCwd.repos.length === 2, 'cwd 自身是 home-repo 时应忽略指向别处的 HOME_REPO，实际 ' + fromCwd.homeRepo + ' ' + fromCwd.repos.length);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

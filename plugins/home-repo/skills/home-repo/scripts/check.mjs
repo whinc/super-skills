@@ -3,27 +3,13 @@
 // cwd 是 home-repo 本身时额外输出 selfCheck：核验清单、本机路径、权限配置与自身入口文档。
 // 只读。不做任何修改。
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { basename, isAbsolute, join, relative, resolve } from 'node:path';
+import { expandHome as expand, readJsonFile as readJson, resolveHomeRepo, samePath } from './root.mjs';
 
 const argv = process.argv.slice(2);
-const flag = (name) => {
-  const i = argv.indexOf(name);
-  return i === -1 ? null : argv[i + 1] ?? null;
-};
-
-const expand = (p) => p.replace(/^~(?=$|\/)/, homedir());
-const root = resolve(expand(flag('--root') || process.env.HOME_REPO || join(homedir(), 'Projects/home-repo')));
-
-const readJson = (file) => {
-  try {
-    return { exists: true, value: JSON.parse(readFileSync(file, 'utf8')), error: null };
-  } catch (e) {
-    if (e.code === 'ENOENT') return { exists: false, value: null, error: '文件不存在' };
-    return { exists: true, value: null, error: '不是合法 JSON' };
-  }
-};
+const resolvedRoot = resolveHomeRepo(argv, { preferSelfOverFlag: true });
+const { root, requestedRoot, source: rootSource, ignoredRoot, currentPath, cwdIsHomeRepo } = resolvedRoot;
 
 const git = (dir, args) => {
   try {
@@ -34,18 +20,6 @@ const git = (dir, args) => {
   } catch {
     return { ok: false, out: '' };
   }
-};
-
-// /tmp 与 /private/tmp 这类软链会让同一目录看起来不同
-const samePath = (a, b) => {
-  const real = (p) => {
-    try {
-      return realpathSync(resolve(expand(p)));
-    } catch {
-      return resolve(expand(p));
-    }
-  };
-  return real(a) === real(b);
 };
 
 const coveredBy = (list, target) =>
@@ -61,8 +35,6 @@ const normRemote = (url) => {
 const sameRemote = (a, b) => normRemote(a) === normRemote(b);
 
 // ---- 当前仓库 ----
-const top = git(process.cwd(), ['rev-parse', '--show-toplevel']);
-const currentPath = top.ok && top.out ? top.out : null;
 const currentIsGit = Boolean(currentPath) && git(currentPath, ['rev-parse', '--is-inside-work-tree']).out === 'true';
 const currentName = currentPath ? basename(currentPath) : null;
 const currentRemote = currentIsGit ? git(currentPath, ['remote', 'get-url', 'origin']).out || null : null;
@@ -158,7 +130,10 @@ const currentPermissions = {
 };
 
 // ---- cwd 是 home-repo 本身时的只读核验 ----
-const currentIsHomeRepo = Boolean(currentPath && samePath(currentPath, root));
+// cwd 自身带合法清单即算 home-repo，不要求传入的 root 与 cwd 相同；此时 resolveHomeRepo 已把 root 切回 cwd。
+const currentIsHomeRepo = Boolean(
+  currentPath && (cwdIsHomeRepo || samePath(currentPath, requestedRoot))
+);
 const normPath = (p) => {
   try {
     return realpathSync(resolve(expand(p)));
@@ -296,8 +271,33 @@ const selfCheck = (() => {
   };
 })();
 
+// ---- 登记写入门槛 ----
+const realPath = (p) => {
+  try {
+    return realpathSync(resolve(expand(p)));
+  } catch {
+    return resolve(expand(p));
+  }
+};
+const isInside = (child, parent) => {
+  const rel = relative(realPath(parent), realPath(child));
+  return Boolean(rel) && !rel.startsWith('..') && !isAbsolute(rel);
+};
+
+const registerBlockers = [];
+if (!currentIsGit) registerBlockers.push('当前目录不在 git 仓库内');
+if (currentIsHomeRepo) registerBlockers.push('当前仓库自身就是 home-repo，不能登记成其他 home-repo 的外部仓库');
+if (!manifestRaw.exists) registerBlockers.push('home-repo 根目录不存在或缺少清单：' + manifestFile);
+else if (manifestError) registerBlockers.push('home-repo 清单无效：' + manifestError);
+if (currentPath && !samePath(root, currentPath) && isInside(root, currentPath)) {
+  registerBlockers.push('home-repo 根目录位于当前仓库内部：' + root);
+}
+
 const result = {
   homeRepo: root,
+  requestedRoot,
+  rootSource,
+  ignoredRoot,
   homeRepoExists: existsSync(root),
   generatedAt: new Date().toISOString(),
   current: {
@@ -351,6 +351,10 @@ const result = {
     paths: localEntries,
     missingRead: localEntries.filter((e) => !e.read).map((e) => e.name),
     missingWrite: localEntries.filter((e) => !e.write).map((e) => e.name),
+  },
+  guard: {
+    canRegister: registerBlockers.length === 0,
+    blockers: registerBlockers,
   },
   selfCheck,
 };

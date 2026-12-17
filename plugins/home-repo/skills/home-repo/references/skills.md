@@ -6,7 +6,7 @@
 
 ## 1 定位仓库
 
-home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO` 覆盖。
+home-repo 根目录默认 `~/Projects/home-repo`，可用环境变量 `HOME_REPO` 覆盖。当前仓库自身带合法清单（`repos.json`）时脚本以当前仓库为准，忽略指向别处的 `HOME_REPO`；显式 `--root` 仍可指向别的根。默认根或 `HOME_REPO` 缺失、清单不合法时不要自行改指向，停下问用户。
 
 仓库清单来自 `repos.json`，本机路径来自 `repos.local.json`（gitignored）。参数规则：
 
