@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // check.mjs 的夹具测试。不碰真实仓库，全部在临时目录里造。
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -172,13 +172,13 @@ try {
     env: { ...process.env, HOME_REPO: home },
     encoding: 'utf8',
   }));
-  check(envRun.homeRepo === homeC && envRun.current.isHomeRepo === true, 'cwd 自身是 home-repo 时应以 cwd 为准，不看 HOME_REPO');
+  check(envRun.homeRepo === realpathSync(homeC) && envRun.current.isHomeRepo === true, 'cwd 自身是 home-repo 时应以 cwd 为准，不看 HOME_REPO');
   check(envRun.requestedRoot === home && envRun.rootSource === 'env' && envRun.ignoredRoot === true, '应记录被忽略的 HOME_REPO 根');
   check(Boolean(envRun.selfCheck) && envRun.selfCheck.manifest.count === 1, '应进入核验模式并输出 cwd 的 selfCheck');
   check(envRun.guard.canRegister === false && envRun.guard.blockers.some((b) => b.includes('home-repo')), '当前仓库是 home-repo 时应阻止登记');
 
   const flagRun = JSON.parse(execFileSync('node', [SCRIPT, '--root', home], { cwd: homeC, encoding: 'utf8' }));
-  check(flagRun.homeRepo === homeC && flagRun.rootSource === 'flag' && flagRun.ignoredRoot === true, 'cwd 是 home-repo 时显式 --root 指向别处也应忽略');
+  check(flagRun.homeRepo === realpathSync(homeC) && flagRun.rootSource === 'flag' && flagRun.ignoredRoot === true, 'cwd 是 home-repo 时显式 --root 指向别处也应忽略');
   check(flagRun.guard.canRegister === false, '显式 --root 指向别处也不能把当前 home-repo 当外部仓库');
 
   // 9 普通仓库指向不存在的 home-repo 根：阻止登记

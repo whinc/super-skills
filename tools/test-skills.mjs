@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // skills.mjs 的夹具测试。不碰真实仓库，全部在临时目录里造。
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,7 +96,7 @@ try {
     env: { ...process.env, HOME_REPO: otherHome },
     encoding: 'utf8',
   }));
-  check(fromCwd.homeRepo === home && fromCwd.repos.length === 3, 'cwd 自身是 home-repo 时应忽略指向别处的 HOME_REPO');
+  check(fromCwd.homeRepo === realpathSync(home) && fromCwd.repos.length === 3, 'cwd 自身是 home-repo 时应忽略指向别处的 HOME_REPO');
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
