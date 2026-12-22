@@ -205,23 +205,29 @@ const statusOf = (b, def, repoPath) => {
   return facts.join(' · ');
 };
 
-// 顺序判定，命中即停：默认分支 > 空分支 > 未推送（未被其他分支包含时） > opened 的 PR > 已被其他分支包含 > 90 天。
+// 顺序判定，命中即停：默认分支 > 空分支 > 未推送（未被其他分支包含时） > opened 的 PR > 已并入默认分支 > PR 已合并 > 90 天 > 仅被其他分支包含 > 其余。
+// 判定看是否并入默认分支（b.merged）：只被特性分支包含不算收尾，先观察；每条结论都带一句原因。
 const adviceOf = (b, def) => {
-  if (b.name === def) return '别删';
-  if (b.uniqueCommits === 0) return '可删除';
-  if ((b.ahead > 0 || !b.upstream || b.upstreamGone) && !b.containedBy.length) return '别删（会丢改动）';
+  const trunk = def ? escapeMarkdown(def) : '主干';
+  if (b.name === def) return '别删（默认分支）';
+  if (b.uniqueCommits === 0) return b.merged ? '可删除（已并入 ' + trunk + '）' : '可删除（无独有提交）';
+  if ((b.ahead > 0 || !b.upstream || b.upstreamGone) && !b.containedBy.length) return '别删（未推送，会丢改动）';
   if (b.pr?.state === 'opened') return '别删（等合并 #' + b.pr.number + '）';
-  if (b.containedBy.length > 0 || b.pr?.state === 'merged') return '可删除';
+  if (b.merged) return '可删除（已并入 ' + trunk + '）';
+  if (b.pr?.state === 'merged') return '可删除（PR #' + b.pr.number + ' 已合并）';
   const days = (Date.now() - Date.parse(b.lastCommit.date)) / DAY;
-  return days > 90 ? '可删除' : '观察';
+  if (days > 90) return '可删除（90 天未提交' + (b.containedBy.length ? '，未并入 ' + trunk : '') + '）';
+  if (b.containedBy.length) return '观察（未并入 ' + trunk + '，仅被 ' + b.containedBy.map(escapeMarkdown).join('、') + ' 包含）';
+  return '观察（90 天内有提交）';
 };
 
-// 可删除但有前置动作时一并写进建议，免得用户删完报错。
+// 可删除但有前置动作时并进同一对括号，免得用户删完报错。
 const withPrereq = (advice, b, repoPath) => {
   if (!advice.startsWith('可删除')) return advice;
-  if (b.worktree && !samePath(b.worktree, repoPath)) return advice + '（先移除 worktree）';
-  if (b.current) return advice + '（先切到别的分支）';
-  return advice;
+  const pre = b.worktree && !samePath(b.worktree, repoPath)
+    ? '先移除 worktree'
+    : b.current ? '先切到别的分支' : null;
+  return pre ? advice.replace(/）$/, '；' + pre + '）') : advice;
 };
 
 const collect = (repo) => {

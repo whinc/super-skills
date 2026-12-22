@@ -100,20 +100,20 @@ try {
   check(branch('feat/merged').uniqueCommits === 0, '已合并分支的独有提交应为 0');
 
   // 建议与状态列：顺序判定的结果由脚本给，agent 只照抄
-  check(branch('main').advice === '别删', '默认分支应为别删，实际 ' + branch('main').advice);
-  check(branch('feat/empty').advice === '可删除', '空分支应为可删除，实际 ' + branch('feat/empty').advice);
-  check(branch('feat/merged').advice === '可删除', '已合并分支应为可删除，实际 ' + branch('feat/merged').advice);
+  check(branch('main').advice === '别删（默认分支）', '默认分支应为别删，实际 ' + branch('main').advice);
+  check(branch('feat/empty').advice === '可删除（已并入 main）', '空分支应为可删除，实际 ' + branch('feat/empty').advice);
+  check(branch('feat/merged').advice === '可删除（已并入 main）', '已合并分支应为可删除，实际 ' + branch('feat/merged').advice);
   check(branch('feat/merged').status === '已被 main、feat/local、feat/stale 包含', '已合并分支的状态列应写明包含它的分支，实际 ' + branch('feat/merged').status);
   check(branch('feat/merged').containedBy.join(',') === 'main,feat/local,feat/stale', 'containedBy 应按默认分支优先排序，实际 ' + branch('feat/merged').containedBy.join(','));
-  check(branch('feat/a').advice === '观察', '已推送且 90 天内的分支应为观察，实际 ' + branch('feat/a').advice);
+  check(branch('feat/a').advice === '观察（90 天内有提交）', '已推送且 90 天内的分支应为观察，实际 ' + branch('feat/a').advice);
   check(branch('feat/a').status === '未被任何分支包含', '未被包含的分支状态列应写明，实际 ' + JSON.stringify(branch('feat/a').status));
-  check(branch('feat/local').advice === '别删（会丢改动）', '未推送分支应为别删，实际 ' + branch('feat/local').advice);
+  check(branch('feat/local').advice === '别删（未推送，会丢改动）', '未推送分支应为别删，实际 ' + branch('feat/local').advice);
   check(branch('feat/local').status === '未推送 · 未被任何分支包含', '未推送分支的状态列应含未推送与包含关系，实际 ' + branch('feat/local').status);
   check(!branch('main').status.includes('包含'), '默认分支状态列不应写包含关系，实际 ' + branch('main').status);
-  check(branch('feat/stale').advice === '可删除', '200 天未提交的已推送分支应为可删除，实际 ' + branch('feat/stale').advice);
+  check(branch('feat/stale').advice === '可删除（90 天未提交）', '200 天未提交的已推送分支应为可删除，实际 ' + branch('feat/stale').advice);
   check(branch('feat/stale').status === '未被任何分支包含', '旧分支状态列应写明未被包含，实际 ' + branch('feat/stale').status);
 
-  // 被其他特性分支包含（未并入默认分支）同样视为可删除
+  // 只被特性分支包含、未并入默认分支：先观察，不判可删除
   git(demo, 'checkout', '-q', '-b', 'feat/base', 'main');
   writeFileSync(join(demo, 'g.txt'), 'g\n');
   git(demo, 'add', '.');
@@ -135,10 +135,10 @@ try {
   const containedRepo = run('--repos', 'demo').repos[0];
   const base = containedRepo.branches.find((b) => b.name === 'feat/base');
   check(base.containedBy.join(',') === 'feat/extends', '被特性分支包含应记入 containedBy，实际 ' + base.containedBy.join(','));
-  check(base.advice === '可删除', '被其他分支包含的分支应为可删除，实际 ' + base.advice);
+  check(base.advice === '观察（未并入 main，仅被 feat/extends 包含）', '只被特性分支包含的分支应为观察，实际 ' + base.advice);
   check(base.status === '已被 feat/extends 包含', '状态列应写明包含它的特性分支，实际 ' + base.status);
   const localBase = containedRepo.branches.find((b) => b.name === 'feat/local-base');
-  check(localBase.advice === '可删除', '未推送但被其他分支包含的分支应为可删除，实际 ' + localBase.advice);
+  check(localBase.advice === '观察（未并入 main，仅被 feat/local-extends 包含）', '未推送但被特性分支包含的分支应为观察，实际 ' + localBase.advice);
 
   const subset = run('--repos', 'demo nopath');
   check(subset.repos.length === 2, '空格分隔应选中 2 个仓库，实际 ' + subset.repos.length);
@@ -183,6 +183,12 @@ try {
   const mergedOdd = oddRepo.branches.find((b) => b.name === 'feat/merged');
   check(mergedOdd.containedBy.includes('feat/p|pe`x_y'), 'containedBy 应保留未转义分支名');
   check(mergedOdd.status.includes('feat/p\\|pe\\`x\\_y'), '状态列包含列表应转义特殊字符，实际 ' + mergedOdd.status);
+
+  // 可删除且有前置动作：原因与前置动作并进同一对括号
+  git(demo, 'checkout', '-q', 'feat/merged');
+  const onMerged = run('--repos', 'demo').repos[0].branches.find((b) => b.name === 'feat/merged');
+  check(onMerged.advice === '可删除（已并入 main；先切到别的分支）', '当前分支可删除时应把前置动作并进括号，实际 ' + onMerged.advice);
+  git(demo, 'checkout', '-q', 'main');
 
   // cwd 自身是 home-repo，HOME_REPO 指向另一个清单：以 cwd 为准
   const otherHome = join(tmp, 'other-home');
