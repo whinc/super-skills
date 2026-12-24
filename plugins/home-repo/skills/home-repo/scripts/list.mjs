@@ -183,13 +183,15 @@ const DAY = 86400000;
 const escapeMarkdown = (s) => String(s).replace(/[\\`*_{}\[\]<>|~&]/g, (m) => '\\' + m);
 
 // 其他本地分支里，哪些已经包含了该分支（默认分支排最前，其余按名字）。
+const byDefaultFirst = (def) => (a, b) => (a === def ? -1 : b === def ? 1 : a.localeCompare(b));
+
 const containedByOf = (dir, name, def) => {
   const r = git(dir, ['for-each-ref', '--format=%(refname:short)', '--contains', 'refs/heads/' + name, 'refs/heads']);
   if (!r.ok) return [];
   return r.out.split('\n')
     .map((s) => s.trim())
     .filter((n) => n && n !== name)
-    .sort((a, b) => (a === def ? -1 : b === def ? 1 : a.localeCompare(b)));
+    .sort(byDefaultFirst(def));
 };
 
 const statusOf = (b, def, repoPath) => {
@@ -210,10 +212,10 @@ const statusOf = (b, def, repoPath) => {
 const adviceOf = (b, def) => {
   const trunk = def ? escapeMarkdown(def) : '主干';
   if (b.name === def) return '别删（默认分支）';
-  if (b.uniqueCommits === 0) return b.merged ? '可删除（已并入 ' + trunk + '）' : '可删除（无独有提交）';
+  if (b.uniqueCommits === 0) return b.mergedInto ? '可删除（已并入 ' + escapeMarkdown(b.mergedInto) + '）' : '可删除（无独有提交）';
   if ((b.ahead > 0 || !b.upstream || b.upstreamGone) && !b.containedBy.length) return '别删（未推送，会丢改动）';
   if (b.pr?.state === 'opened') return '别删（等合并 #' + b.pr.number + '）';
-  if (b.merged) return '可删除（已并入 ' + trunk + '）';
+  if (b.mergedInto) return '可删除（已并入 ' + escapeMarkdown(b.mergedInto) + '）';
   if (b.pr?.state === 'merged') return '可删除（PR #' + b.pr.number + ' 已合并）';
   const days = (Date.now() - Date.parse(b.lastCommit.date)) / DAY;
   if (days > 90) return '可删除（90 天未提交' + (b.containedBy.length ? '，未并入 ' + trunk : '') + '）';
@@ -270,8 +272,18 @@ const collect = (repo) => {
     const mb = baseRef ? git(dir, ['merge-base', baseRef, name]).out : '';
     const counted = mb ? git(dir, ['rev-list', '--count', mb + '..' + name]) : null;
     const unique = counted?.ok ? Number(counted.out) : null;
-    const merged = def ? git(dir, ['merge-base', '--is-ancestor', name, def]).ok : false;
+    // 本地主干先判；本地没包含才查 origin/<def>，避免本地主干未同步时误判
+    const localMerged = def ? git(dir, ['merge-base', '--is-ancestor', name, def]).ok : false;
+    const remoteRef = def ? 'refs/remotes/origin/' + def : null;
+    const remoteMerged = !localMerged && remoteRef && git(dir, ['show-ref', '--verify', '--quiet', remoteRef]).ok
+      && git(dir, ['merge-base', '--is-ancestor', name, remoteRef]).ok;
+    const mergedInto = localMerged ? def : remoteMerged ? 'origin/' + def : null;
+    const merged = mergedInto !== null;
     const containedBy = containedByOf(dir, name, def);
+    if (remoteMerged && !containedBy.includes('origin/' + def)) {
+      containedBy.push('origin/' + def);
+      containedBy.sort(byDefaultFirst(def));
+    }
     const commitList = mb ? git(dir, ['log', '--format=%s', '--no-merges', '-n', '20', mb + '..' + name]).out : '';
 
     const branch = {
@@ -283,6 +295,7 @@ const collect = (repo) => {
       behind,
       upstreamGone: gone,
       merged,
+      mergedInto,
       containedBy,
       uniqueCommits: unique,
       commits: commitList ? commitList.split('\n') : [],

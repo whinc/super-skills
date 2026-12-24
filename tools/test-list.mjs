@@ -140,6 +140,29 @@ try {
   const localBase = containedRepo.branches.find((b) => b.name === 'feat/local-base');
   check(localBase.advice === '观察（未并入 main，仅被 feat/local-extends 包含）', '未推送但被特性分支包含的分支应为观察，实际 ' + localBase.advice);
 
+  // 远程主干已包含、本地 main 未同步：仍判可删除，并写明是 origin/main 包含
+  git(demo, 'checkout', '-q', '-b', 'feat/remote-merged', 'main');
+  writeFileSync(join(demo, 'k.txt'), 'k\n');
+  git(demo, 'add', '.');
+  commit(demo, 'feat: k');
+  git(demo, 'push', '-q', '-u', 'origin', 'feat/remote-merged');
+  git(demo, 'checkout', '-q', 'main');
+  const clone = join(tmp, 'clone');
+  execFileSync('git', ['clone', '-q', remote, clone]);
+  git(clone, 'checkout', '-q', '-b', 'main', 'origin/main');
+  git(clone, 'merge', '-q', '--no-ff', '-m', 'merge remote', 'origin/feat/remote-merged');
+  git(clone, 'push', '-q', 'origin', 'main');
+  git(demo, 'fetch', '-q', 'origin', 'main');
+  const remoteRepo = run('--repos', 'demo').repos[0];
+  const remoteMerged = remoteRepo.branches.find((b) => b.name === 'feat/remote-merged');
+  check(remoteMerged.merged === true, '仅被 origin/main 包含的分支应标记为已合并');
+  check(remoteMerged.mergedInto === 'origin/main', '仅被远程主干包含时 mergedInto 应为 origin/main，实际 ' + remoteMerged.mergedInto);
+  check(remoteMerged.advice === '可删除（已并入 origin/main）', '仅被远程主干包含时应写已并入 origin/main，实际 ' + remoteMerged.advice);
+  check(remoteMerged.status === '已被 origin/main 包含', '远程主干包含应写进状态列，实际 ' + remoteMerged.status);
+  const remoteEmpty = remoteRepo.branches.find((b) => b.name === 'feat/empty');
+  check(remoteEmpty.mergedInto === 'main', '本地主干已包含时不再查远程，mergedInto 应为 main，实际 ' + remoteEmpty.mergedInto);
+  check(!remoteEmpty.containedBy.includes('origin/main'), '本地主干已包含时 containedBy 不应带 origin/main，实际 ' + remoteEmpty.containedBy.join(','));
+
   const subset = run('--repos', 'demo nopath');
   check(subset.repos.length === 2, '空格分隔应选中 2 个仓库，实际 ' + subset.repos.length);
   check(subset.repos.find((r) => r.name === 'nopath').error === '未在 repos.local.json 配置路径', '缺路径的仓库应报错');

@@ -34,7 +34,7 @@ node <本 skill 目录>/scripts/list.mjs
 node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 ```
 
-脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`uncommitted[]`、`prLookup`、`branches[]`）。每个分支带 `name`、`displayName`（`name` 的 Markdown 转义文本）、`lastCommit`、`upstream`、`ahead`、`behind`、`upstreamGone`、`merged`、`containedBy`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`，以及拼好的 `status` 和 `advice`。`containedBy` 是包含该分支的其他本地分支名（默认分支排最前，其余按名字；原始分支名不做转义），为空表示没有其他分支包含它。`status` 里的包含列表已对分支名做 Markdown 转义。`uncommitted` 是本地未提交文件，每项带两位 git porcelain `status` 与 `path`，重命名或复制另带 `from`。
+脚本输出 JSON，字段：`cli`、`repos[]`（`path`、`provider`、`defaultBranch`、`currentBranch`、`worktrees`、`uncommitted[]`、`prLookup`、`branches[]`）。每个分支带 `name`、`displayName`（`name` 的 Markdown 转义文本）、`lastCommit`、`upstream`、`ahead`、`behind`、`upstreamGone`、`merged`、`mergedInto`、`containedBy`、`uniqueCommits`、`commits`、`worktree`、`current`、`pr`，以及拼好的 `status` 和 `advice`。`merged` 表示是否被主干包含；`mergedInto` 写明是被哪个主干包含：本地 `<默认分支>`、远程 `origin/<默认分支>`，都没有包含为 `null`。判定先看本地主干，本地已包含就不再查远程主干。`containedBy` 是包含该分支的其他本地分支名，以及（仅在本地主干未包含、远程主干包含时）`origin/<默认分支>`（默认分支排最前，其余按名字；原始分支名不做转义），为空表示没有其他分支包含它。`status` 里的包含列表已对分支名做 Markdown 转义。`uncommitted` 是本地未提交文件，每项带两位 git porcelain `status` 与 `path`，重命名或复制另带 `from`。
 
 默认分支也在 `branches` 里，照常进表；默认分支与 origin 不一致时的提示见第 7 步。
 
@@ -51,11 +51,11 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 - 说改了什么，不说为什么。`新增登录失败重试` 而不是 `优化登录体验`。
 - 多块改动用分号接两截：`登录加失败重试；修掉 token 过期不刷新的问题`。
 - 提交是 `wip`、`fix`、`update` 这类没有信息量的词，就据实写「提交信息无描述」，不要编。
-- `uniqueCommits` 为 0：`merged` 为真说明已并入默认分支，用 `lastCommit.subject` 概括（标题也没信息量时写「已并入默认分支」）；`merged` 为假才是真空分支，写 `空分支`。
+- `uniqueCommits` 为 0：`mergedInto` 非空说明已并入主干（`mergedInto` 写明是 `main` 还是 `origin/main`），用 `lastCommit.subject` 概括（标题也没信息量时写「已并入默认分支」）；`mergedInto` 为 `null` 才是真空分支，写 `空分支`。
 
 ## 5 处置建议
 
-`advice` 字段由脚本判定，直接照抄，不要自己重算或改写措辞。每条建议都是「结论（原因）」，多个原因用分号接在同一对括号里（如 `可删除（已并入 main；先移除 worktree）`）。是否收尾看分支有没有并入默认分支（主干），只被特性分支包含不算收尾。判定顺序是默认分支 > 空分支 > 有未推送提交（未被其他分支包含时） > 有 opened 的 MR/PR > 已并入默认分支 > PR 已合并 > 90 天未提交 > 仅被其他分支包含 > 其余。已并入默认分支写 `可删除（已并入 main）`；只被其他分支包含、90 天内写 `观察（未并入 main，仅被 X 包含）`，超过 90 天写 `可删除（90 天未提交，未并入 main）`；没有分支包含、90 天内写 `观察（90 天内有提交）`。未推送但已被其他分支包含时，不按会丢改动拦。`可删除` 的分支若挂着 worktree 或就是当前分支，脚本已在同一对括号里跟上 `；先移除 worktree` / `；先切到别的分支`。
+`advice` 字段由脚本判定，直接照抄，不要自己重算或改写措辞。每条建议都是「结论（原因）」，多个原因用分号接在同一对括号里（如 `可删除（已并入 main；先移除 worktree）`）。是否收尾看分支有没有并入默认分支（主干），只被特性分支包含不算收尾。判定顺序是默认分支 > 空分支 > 有未推送提交（未被其他分支包含时） > 有 opened 的 MR/PR > 已并入默认分支 > PR 已合并 > 90 天未提交 > 仅被其他分支包含 > 其余。被主干包含写 `可删除（已并入 main）` 或 `可删除（已并入 origin/main）`，区分是被本地主干还是远程主干包含；只被其他分支包含、90 天内写 `观察（未并入 main，仅被 X 包含）`，超过 90 天写 `可删除（90 天未提交，未并入 main）`；没有分支包含、90 天内写 `观察（90 天内有提交）`。未推送但已被其他分支包含时，不按会丢改动拦。`可删除` 的分支若挂着 worktree 或就是当前分支，脚本已在同一对括号里跟上 `；先移除 worktree` / `；先切到别的分支`。
 
 `uniqueCommits` 为 `null` 表示算不出基线，脚本按 90 天规则处理，不要当 0 解释给用户。
 
@@ -79,7 +79,7 @@ node <本 skill 目录>/scripts/list.mjs --repos openx,super-skills
 | 分支 | 描述 | 状态 | 建议 |
 | --- | --- | --- | --- |
 
-分支列照抄 `displayName`，不要用原始 `name`。状态列照抄 `status` 字段，它是脚本拼好的 ` · ` 序列（`未推送 +2`、`PR #34 opened`、`已被 main 包含`、`未被任何分支包含`、`worktree: ~/w/openx-fix`、`落后 3`、`当前分支`），不要增删事实；其中的包含列表已把分支名里的 Markdown 特殊字符转义，照抄不要还原。非默认分支的状态列一定带包含关系：`已被 X 包含` 或 `未被任何分支包含`；默认分支不写包含关系。建议列照抄 `advice`。没有事实就留空，不要填「正常」。
+分支列照抄 `displayName`，不要用原始 `name`。状态列照抄 `status` 字段，它是脚本拼好的 ` · ` 序列（`未推送 +2`、`PR #34 opened`、`已被 main 包含`、`已被 origin/main 包含`、`未被任何分支包含`、`worktree: ~/w/openx-fix`、`落后 3`、`当前分支`），不要增删事实；其中的包含列表已把分支名里的 Markdown 特殊字符转义，照抄不要还原。非默认分支的状态列一定带包含关系：`已被 X 包含` 或 `未被任何分支包含`；默认分支不写包含关系。建议列照抄 `advice`。没有事实就留空，不要填「正常」。
 
 分支表下空一行列本地未提交文件：`uncommitted` 为空写 `工作区干净`；有文件时写 `未提交文件：`，下一行起一张两列表：
 
